@@ -42,8 +42,8 @@ export interface Routine {
   id: string; name: string; desc: string; category: string; color: string;
   warmup: RoutineExercise[]; main: RoutineExercise[]; cooldown: RoutineExercise[];
 }
-export interface ActiveSet extends SetTarget { done: boolean }
-export interface ActiveExercise { uid: string; exerciseId: string; rest: number; note: string; sets: ActiveSet[]; section: Section; target?: 'reps' | 'time' }
+export interface ActiveSet extends SetTarget { done: boolean; pr?: boolean }
+export interface ActiveExercise { uid: string; exerciseId: string; rest: number; note: string; sets: ActiveSet[]; section: Section; target?: 'reps' | 'time'; /** count both dumbbells: volume x2 */ pair?: boolean }
 export interface ActiveWorkout {
   id: string; routineId?: string; name: string; note: string; startedAt: number;
   pausedAt: number | null; pausedMs: number; unit: 'kg' | 'lbs';
@@ -51,7 +51,7 @@ export interface ActiveWorkout {
 }
 export interface FinishedWorkout {
   id: string; name: string; date: YMD; startedAt: number; durationSec: number; volume: number; records: number;
-  muscles: Record<string, number>; sessionsByExercise: { exerciseId: string; sets: number; volume: number; reps: number; sec: number; km: number; bestKg: number }[];
+  muscles: Record<string, number>; sessionsByExercise: { exerciseId: string; sets: number; volume: number; reps: number; sec: number; km: number; bestKg: number; setList?: { kg: number; reps: number }[]; pair?: boolean }[];
 }
 export type PlanDay = { kind: 'rest' } | { kind: 'routine'; routineId: string } | { kind: 'custom'; exerciseIds: string[] } | null;
 

@@ -67,13 +67,14 @@ export const useTraining = create<S>()(persist((set, get) => ({
 
   start: (routineId) => {
     if (get().active) return;
+    const lastPair = (id: string) => { for (const h of get().history) { const s = h.sessionsByExercise.find((x) => x.exerciseId === id); if (s) return !!s.pair; } return false; };
     const r = get().routines.find((x) => x.id === routineId);
-    const mk = (sec: Section) => (r ? r[sec] : []).map((e): ActiveExercise => ({ uid: uid(), exerciseId: e.exerciseId, rest: e.rest, note: '', section: sec, target: e.target, sets: e.sets.map((s) => ({ ...s, done: false })) }));
+    const mk = (sec: Section) => (r ? r[sec] : []).map((e): ActiveExercise => ({ uid: uid(), exerciseId: e.exerciseId, rest: e.rest, note: '', section: sec, target: e.target, pair: lastPair(e.exerciseId), sets: e.sets.map((s) => ({ ...s, done: false })) }));
     set({ active: { id: uid(), routineId, name: r?.name ?? 'Workout', note: '', startedAt: Date.now(), pausedAt: null, pausedMs: 0, unit: 'kg', exercises: [...mk('warmup'), ...mk('main'), ...mk('cooldown')], rest: null } });
   },
   discard: () => set({ active: null }),
   patchActive: (p) => set((s) => (s.active ? { active: { ...s.active, ...p } } : s)),
-  addExercises: (ids, section = 'main') => set((s) => !s.active ? s : { active: { ...s.active, exercises: [...s.active.exercises, ...ids.map((id): ActiveExercise => ({ ...mkEx(id), note: '', section, sets: mkEx(id).sets.map((x) => ({ ...x, done: false })) }))] } }),
+  addExercises: (ids, section = 'main') => set((s) => !s.active ? s : { active: { ...s.active, exercises: [...s.active.exercises, ...ids.map((id): ActiveExercise => ({ ...mkEx(id), note: '', section, pair: s.history.some((h) => h.sessionsByExercise.some((x) => x.exerciseId === id && x.pair)), sets: mkEx(id).sets.map((x) => ({ ...x, done: false })) }))] } }),
   patchEx: (u, p) => set((s) => (s.active ? { active: mapEx(s.active, u, (e) => ({ ...e, ...p })) } : s)),
   removeEx: (u) => set((s) => (s.active ? { active: { ...s.active, exercises: s.active.exercises.filter((e) => e.uid !== u) } } : s)),
   moveEx: (u, dir) => set((s) => {
@@ -82,14 +83,18 @@ export const useTraining = create<S>()(persist((set, get) => ({
   }),
   addSet: (u) => set((s) => (s.active ? { active: mapEx(s.active, u, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? newSet()), done: false }] })) } : s)),
   removeSet: (u) => set((s) => (s.active ? { active: mapEx(s.active, u, (e) => ({ ...e, sets: e.sets.slice(0, -1) })) } : s)),
-  patchSet: (u, i, p) => set((s) => (s.active ? { active: mapEx(s.active, u, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === i ? { ...x, ...p } : x)) })) } : s)),
+  patchSet: (u, i, p) => set((s) => (s.active ? { active: mapEx(s.active, u, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === i ? { ...x, ...p, ...('kg' in p ? { pr: false } : {}) } : x)) })) } : s)),
   /** Ticking a set starts the rest timer; while it runs no other set can be ticked until it ends or is skipped (spec). */
   toggleSet: (u, i) => {
     const a = get().active; if (!a) return false;
     if (a.rest && a.rest.endsAt > Date.now()) return false;
     const e = a.exercises.find((x) => x.uid === u); if (!e) return false;
     const done = !e.sets[i].done;
-    set({ active: { ...mapEx(a, u, (x) => ({ ...x, sets: x.sets.map((st, j) => (j === i ? { ...st, done } : st)) })), rest: done && e.rest > 0 ? { endsAt: Date.now() + e.rest * 1000, total: e.rest } : null } });
+    // Live PR check: heavier than every earlier finished workout AND every other ticked set of this exercise in this workout.
+    const toKg = a.unit === 'lbs' ? 1 / 2.2046226 : 1; const kgNow = e.sets[i].kg * toKg;
+    const prior = Math.max(0, ...get().history.flatMap((h) => h.sessionsByExercise.filter((s) => s.exerciseId === e.exerciseId).map((s) => s.bestKg)), ...a.exercises.filter((x) => x.exerciseId === e.exerciseId).flatMap((x) => x.sets.filter((s, j) => s.done && !(x.uid === u && j === i)).map((s) => s.kg * toKg)));
+    const pr = done && kgNow > 0 && kgNow > prior + 1e-6;
+    set({ active: { ...mapEx(a, u, (x) => ({ ...x, sets: x.sets.map((st, j) => (j === i ? { ...st, done, pr } : st)) })), rest: done && e.rest > 0 ? { endsAt: Date.now() + e.rest * 1000, total: e.rest } : null } });
     return true;
   },
   skipRest: () => set((s) => (s.active ? { active: { ...s.active, rest: null } } : s)),
@@ -114,12 +119,12 @@ export const useTraining = create<S>()(persist((set, get) => ({
       const kgUnit = a.unit === 'lbs' ? 1 / 2.2046226 : 1; // stored in kg
       const info = ex(e.exerciseId);
       const rows = done.map((s) => ({ kg: s.kg * kgUnit, reps: s.reps, sec: s.sec, km: s.km || ((s.speed ?? 0) * s.sec) / 3600 }));
-      const vol = rows.reduce((t, s) => t + s.kg * s.reps, 0);
+      const mult = e.pair ? 2 : 1; const vol = rows.reduce((t, s) => t + s.kg * s.reps, 0) * mult;
       const bestKg = Math.max(0, ...rows.map((s) => s.kg));
       if (bestKg > 0 && bestKg > (prevBest[e.exerciseId] ?? 0)) records++;
       volume += vol;
       if (info) muscles[info.primary] = (muscles[info.primary] ?? 0) + done.length;
-      sessions.push({ exerciseId: e.exerciseId, sets: done.length, volume: vol, reps: rows.reduce((t, s) => t + s.reps, 0), sec: rows.reduce((t, s) => t + s.sec, 0), km: rows.reduce((t, s) => t + s.km, 0), bestKg });
+      sessions.push({ exerciseId: e.exerciseId, sets: done.length, volume: vol, reps: rows.reduce((t, s) => t + s.reps, 0), sec: rows.reduce((t, s) => t + s.sec, 0), km: rows.reduce((t, s) => t + s.km, 0), bestKg, pair: !!e.pair, setList: rows.map((r) => ({ kg: Math.round(r.kg * 100) / 100, reps: r.reps })) });
     }
     const fin: FinishedWorkout = { id: a.id, name: a.name, date: ymd(new Date(a.startedAt)), startedAt: a.startedAt, durationSec: Math.round(durMs / 1000), volume: Math.round(volume), records, muscles, sessionsByExercise: sessions };
     set({ history: [fin, ...history], active: null }); return fin;
