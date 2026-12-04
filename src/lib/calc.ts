@@ -12,7 +12,7 @@ export function bmiCategory(b: number): { label: 'Under' | 'Healthy' | 'Over' | 
   if (b < 18.5) return { label: 'Under', tone: 'text-water' };
   if (b < 23) return { label: 'Healthy', tone: 'text-brand-600' };
   if (b < 27.5) return { label: 'Over', tone: 'text-kcal' };
-  return { label: 'Obese', tone: 'text-red-600' };
+  return { label: 'Obese', tone: 'text-red-400' };
 }
 /** Marker position (0..1) on a 15..35 BMI scale. */
 export const bmiPos = (b: number) => Math.min(1, Math.max(0, (b - 15) / 20));

@@ -38,8 +38,8 @@ export function WaterHistory({ p, close }: OP) {
       <ul className="space-y-2 pt-1">
         {Array.from({ length: 14 }, (_, i) => addDays(t, -i)).map((d) => { const ml = water[d] ?? 0; return (
           <li key={d} className={cx('rounded-2xl p-3', d === date ? 'bg-water-soft ring-2 ring-water dark:bg-water/20' : 'bg-white dark:bg-night-card')}>
-            <div className="mb-1.5 flex justify-between text-sm"><span className="font-semibold">{relDay(d, t) === d.slice(5) ? longDate(d) : relDay(d, t) + (['Today', 'Yesterday'].includes(relDay(d, t)) ? '' : '')}</span><span className={cx('font-bold tabular', ml > 0 ? 'text-water-ink dark:text-blue-300' : 'text-ink-3')}>{ml.toLocaleString()} mL</span></div>
-            <Bar pct={ml / goal} color="#2563eb" label={`${longDate(d)} water`} />
+            <div className="mb-1.5 flex justify-between text-sm"><span className="font-semibold">{relDay(d, t) === d.slice(5) ? longDate(d) : relDay(d, t) + (['Today', 'Yesterday'].includes(relDay(d, t)) ? '' : '')}</span><span className={cx('font-bold tabular', ml > 0 ? 'text-water-ink dark:text-water' : 'text-ink-3')}>{ml.toLocaleString()} mL</span></div>
+            <Bar pct={ml / goal} color="#7FD6BD" label={`${longDate(d)} water`} />
           </li>); })}
       </ul>
     </Sheet>

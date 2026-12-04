@@ -14,7 +14,7 @@ function streak(dates: Set<string>, t: string) { let s = 0; let d = dates.has(t)
 
 /** Front-view body: each region is lit when that muscle bucket was trained this week. */
 function Body({ lit }: { lit: Set<string> }) {
-  const f = (g: string) => (lit.has(g) ? '#f97316' : '#2a3430');
+  const f = (g: string) => (lit.has(g) ? '#E67E50' : '#2a3430');
   return (
     <svg viewBox="0 0 120 240" className="mx-auto h-56" role="img" aria-label={`Muscles trained this week: ${[...lit].join(', ') || 'none'}`}>
       <circle cx="60" cy="18" r="13" fill="#2a3430" />
@@ -76,7 +76,7 @@ export function WorkoutScreen({ close }: OP) {
 
 export function NewRoutine({ close }: OP) {
   const { addRoutine, restoreDefaults } = useTraining(); const open = useUI((s) => s.open); const say = useUI.getState().say;
-  const blank = (): Omit<Routine, 'id'> => ({ name: 'New routine', desc: '', category: 'Custom', color: '#16a34a', warmup: [], main: [], cooldown: [] });
+  const blank = (): Omit<Routine, 'id'> => ({ name: 'New routine', desc: '', category: 'Custom', color: '#B3C77E', warmup: [], main: [], cooldown: [] });
   const opts: [string, string, () => void][] = [
     ['Create your own routine', 'Start from a blank list', () => { const id = addRoutine(blank()); close(); open('routineEditor', { id }); }],
     ['Explore routines', 'Ready-made plans', () => { close(); open('explore'); }],

@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light dark; --safe-b: env(safe-area-inset-bottom); }
+:root { color-scheme: dark; --safe-b: env(safe-area-inset-bottom); }
 html, body, #root { height: 100%; }
 body { @apply bg-canvas font-sans text-ink antialiased dark:bg-night dark:text-white; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 button, input, select, textarea { font: inherit; }

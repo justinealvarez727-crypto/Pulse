@@ -9,7 +9,7 @@ type BP = ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'ghost' | 
 export function Btn({ v = 'primary', block, className, ...p }: BP) {
   const s = {
     primary: 'bg-brand-600 text-white hover:bg-brand-700', ghost: 'bg-black/5 text-ink dark:bg-white/10 dark:text-white', outline: 'border border-black/15 text-ink dark:border-white/20 dark:text-white',
-    danger: 'bg-red-600 text-white', dark: 'bg-night text-white', orange: 'bg-kcal text-white', blue: 'bg-water text-white',
+    danger: 'bg-red-600 text-white', dark: 'bg-night text-white', orange: 'bg-kcal text-night', blue: 'bg-water text-night',
   }[v];
   return <button type="button" {...p} className={cx('min-h-[44px] rounded-2xl px-5 text-sm font-semibold transition active:scale-[.97] disabled:opacity-40 disabled:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500', s, block && 'w-full', className)} />;
 }
@@ -17,11 +17,11 @@ export function IconBtn({ n, label, onClick, className, size = 20 }: { n: Parame
   return <button type="button" aria-label={label} onClick={onClick} className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-90 hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500', className)}><Icon n={n} size={size} /></button>;
 }
 export function Chip({ on, children, onClick, className, tone = 'green' }: { on?: boolean; children: ReactNode; onClick?: () => void; className?: string; tone?: 'green' | 'orange' | 'blue' }) {
-  const onC = { green: 'bg-brand-600 text-white', orange: 'bg-kcal text-white', blue: 'bg-water text-white' }[tone];
+  const onC = { green: 'bg-brand-600 text-white', orange: 'bg-kcal text-night', blue: 'bg-water text-night' }[tone];
   return <button type="button" aria-pressed={on} onClick={onClick} className={cx('min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500', on ? onC : 'bg-black/5 text-ink-2 dark:bg-white/10 dark:text-white/80', className)}>{children}</button>;
 }
 export function Card({ children, className, onClick, as: As = 'div' }: { children: ReactNode; className?: string; onClick?: () => void; as?: 'div' | 'section' }) {
-  return <As onClick={onClick} className={cx('rounded-3xl bg-white p-4 shadow-card dark:bg-night-card dark:text-white', className)}>{children}</As>;
+  return <As onClick={onClick} className={cx('rounded-3xl border border-night-line bg-white p-4 dark:bg-night-card dark:text-white', className)}>{children}</As>;
 }
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   const id = useId();
@@ -72,19 +72,27 @@ export const Label = ({ children, className }: { children: ReactNode; className?
 
 /* ---------- Progress visuals ---------- */
 /** Wave-filled card background. Level animates; wave drifts unless the user prefers reduced motion. */
-export function WaveFill({ pct, color, children, className, onClick, label }: { pct: number; color: string; children: ReactNode; className?: string; onClick?: () => void; label: string }) {
+export type Shape = 'hero' | 'a' | 'b' | 'c' | 'd';
+const SHAPES: Record<Shape, string> = { hero: 'rounded-[44px_44px_44px_14px]', a: 'rounded-[14px_44px_14px_44px]', b: 'rounded-[44px_14px_44px_14px]', c: 'rounded-[44px_14px_14px_44px]', d: 'rounded-[14px_14px_44px_14px]' };
+const WAVE_A = 'M0 5 Q12.5 10 25 5 T50 5 T75 5 T100 5 T125 5 T150 5 T175 5 T200 5 V10 H0Z';
+const WAVE_B = 'M0 5 Q12.5 0 25 5 T50 5 T75 5 T100 5 T125 5 T150 5 T175 5 T200 5 V10 H0Z';
+/** Liquid-filled card: the fill rises to the real level (spring) and two waves drift on the surface. Text stays on top. */
+export function WaveFill({ pct, color, children, className, onClick, label, shape = 'b' }: { pct: number; color: string; children: ReactNode; className?: string; onClick?: () => void; label: string; shape?: Shape }) {
   const reduce = useReducedMotion(); const p = Math.max(0, Math.min(1, pct));
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag onClick={onClick} aria-label={label} className={cx('relative overflow-hidden rounded-3xl bg-white p-4 text-left shadow-card dark:bg-night-card dark:text-white', className)}>
-      <motion.div aria-hidden className="absolute inset-x-0 bottom-0" initial={{ height: 0 }} animate={{ height: `${p * 100}%` }} transition={{ type: 'spring', stiffness: 70, damping: 18 }} style={{ background: color, opacity: 0.22 }}>
-        <svg className={cx('absolute -top-2 left-0 h-3 w-[200%]', !reduce && 'animate-wave')} viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6 V12 H0z" fill={color} /></svg>
+    <Tag onClick={onClick} aria-label={label} className={cx('relative isolate overflow-hidden border border-night-line bg-night-card p-4 text-left text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-400', SHAPES[shape], className)}>
+      <motion.div aria-hidden className="absolute inset-x-0 bottom-0 -z-10" initial={{ height: reduce ? `${p * 100}%` : 0 }} animate={{ height: `${p * 100}%` }} transition={{ type: 'spring', stiffness: 38, damping: 15 }}>
+        <div className="absolute inset-0" style={{ background: color, opacity: 0.5 }} />
+        {[{ d: WAVE_B, top: -13, cls: 'animate-wave-slow [animation-direction:reverse]', o: 0.28 }, { d: WAVE_A, top: -9, cls: 'animate-wave', o: 0.5 }].map((w, k) => (
+          <svg key={k} className={cx('absolute left-0 h-2.5 w-[200%]', !reduce && w.cls)} style={{ top: w.top }} viewBox="0 0 200 10" preserveAspectRatio="none"><path d={w.d} fill={color} fillOpacity={w.o} /></svg>
+        ))}
       </motion.div>
       <div className="relative">{children}</div>
     </Tag>
   );
 }
-export function Bar({ pct, color = '#16a34a', h = 8, label }: { pct: number; color?: string; h?: number; label?: string }) {
+export function Bar({ pct, color = '#B3C77E', h = 8, label }: { pct: number; color?: string; h?: number; label?: string }) {
   return (<div role="progressbar" aria-label={label} aria-valuenow={Math.round(Math.min(100, pct * 100))} aria-valuemin={0} aria-valuemax={100} className="w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15" style={{ height: h }}><motion.div className="h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${Math.min(1, Math.max(0, pct)) * 100}%` }} transition={{ duration: 0.5 }} /></div>);
 }
 export function Ring({ size, stroke, pct, color, track = 'rgba(0,0,0,.08)', children }: { size: number; stroke: number; pct: number; color: string; track?: string; children?: ReactNode }) {

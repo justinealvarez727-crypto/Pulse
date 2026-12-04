@@ -33,7 +33,7 @@ export function Planner({ close }: OP) {
             <Label className="pt-2">Your routines — assign to every {DOW_FULL[(edit + 1) % 7]}</Label>
             <ul className="max-h-48 space-y-1.5 overflow-y-auto">{routines.map((r) => <li key={r.id}><button onClick={() => { setPlanDay(edit, { kind: 'routine', routineId: r.id }); setEdit(null); }} className="flex w-full items-center gap-2 rounded-xl bg-black/5 p-3 text-left dark:bg-white/10"><i className="h-3 w-3 rounded-full" style={{ background: r.color }} /><span className="font-semibold">{r.name}</span></button></li>)}</ul>
             <Btn v="outline" block onClick={() => { const i = edit; setEdit(null); open('picker', { title: 'Choose exercises', onDone: (ids: string[]) => setPlanDay(i, { kind: 'custom', exerciseIds: ids }) }); }}>Choose exercises</Btn>
-            {plan[edit] && <Btn v="ghost" block className="!text-red-600" onClick={() => { setPlanDay(edit, null); setEdit(null); }}>Clear day</Btn>}</div></Sheet>)}
+            {plan[edit] && <Btn v="ghost" block className="!text-red-400" onClick={() => { setPlanDay(edit, null); setEdit(null); }}>Clear day</Btn>}</div></Sheet>)}
     </Sheet>
   );
 }

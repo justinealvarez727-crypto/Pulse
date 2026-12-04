@@ -5,7 +5,7 @@ import { storage, KEY } from './persist';
 import { uid, ymd } from '@/lib/date';
 import { BUILTIN_EXERCISES, exerciseIndex } from '@/data/exercises';
 
-export const ROUTINE_COLORS = ['#16a34a', '#2563eb', '#f97316', '#a855f7', '#e11d48', '#0891b2', '#ca8a04', '#db2777', '#4f46e5', '#65a30d'];
+export const ROUTINE_COLORS = ['#B3C77E', '#7FD6BD', '#E67E50', '#A9B8F0', '#e11d48', '#7FD6BD', '#EBC95C', '#db2777', '#4f46e5', '#65a30d'];
 export const DEFAULT_REST = 150;
 export const newSet = (): SetTarget => ({ kg: 0, reps: 5, sec: 60, km: 0 });
 const isCardioType = (id: string) => ['treadmill', 'distance_duration'].includes(exerciseIndex.get(id)?.type ?? '');

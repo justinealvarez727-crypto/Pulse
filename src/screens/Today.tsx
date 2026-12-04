@@ -41,11 +41,11 @@ export default function Today() {
   };
 
   const macros: { key: keyof Macros; label: string; unit: string; color: string; on: boolean }[] = [
-    { key: 'p', label: 'Protein', unit: 'g', color: '#16a34a', on: true }, { key: 'f', label: 'Fats', unit: 'g', color: '#eab308', on: true },
-    { key: 'c', label: 'Carbs', unit: 'g', color: '#3b82f6', on: true }, { key: 'fiber', label: 'Fiber', unit: 'g', color: '#a855f7', on: p.track.fiber },
+    { key: 'p', label: 'Protein', unit: 'g', color: '#B3C77E', on: true }, { key: 'f', label: 'Fats', unit: 'g', color: '#EBC95C', on: true },
+    { key: 'c', label: 'Carbs', unit: 'g', color: '#D9A0C0', on: true }, { key: 'fiber', label: 'Fiber', unit: 'g', color: '#A9B8F0', on: p.track.fiber },
   ];
   const micros: typeof macros = [
-    { key: 'sugar', label: 'Sugar', unit: 'g', color: '#ec4899', on: p.track.sugar }, { key: 'sodium', label: 'Sodium', unit: 'mg', color: '#0891b2', on: p.track.sodium }, { key: 'chol', label: 'Cholesterol', unit: 'mg', color: '#ca8a04', on: p.track.chol },
+    { key: 'sugar', label: 'Sugar', unit: 'g', color: '#D9A0C0', on: p.track.sugar }, { key: 'sodium', label: 'Sodium', unit: 'mg', color: '#7FD6BD', on: p.track.sodium }, { key: 'chol', label: 'Cholesterol', unit: 'mg', color: '#EBC95C', on: p.track.chol },
   ];
   const mainMacros = macros.filter((m) => m.on); const microList = micros.filter((m) => m.on);
   const pages = microList.length ? 2 : 1;
@@ -62,20 +62,16 @@ export default function Today() {
         <IconBtn n="share" label="Share today's summary" onClick={share} />
       </header>
 
-      {/* Calorie + water rings; tapping flips ALL numbers between eaten and remaining */}
-      <Card className="flex flex-col items-center">
-        <button onClick={() => setFlip(!flip)} aria-pressed={flip} aria-label={`${flip ? 'Showing remaining' : 'Showing eaten'}. Tap to switch.`} className="relative grid place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
-          <Ring size={230} stroke={16} pct={k.pct} color={k.over ? '#dc2626' : '#16a34a'} track="rgba(22,163,74,.14)" />
-          <div className="absolute"><Ring size={178} stroke={12} pct={w.pct} color={w.over ? '#dc2626' : '#2563eb'} track="rgba(37,99,235,.14)" /></div>
-          <div className="absolute text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-3 dark:text-white/55">{flip ? 'Calories remaining' : 'Calories'}</p>
-            <p className={cx('text-4xl font-extrabold tabular', k.over && 'text-red-600')}>{k.over ? `+${k.big}` : k.big}</p>
-            <p className="text-xs font-medium text-kcal-ink dark:text-kcal">{k.over ? 'over by' : k.sub} {k.over ? '' : 'kcal'}</p>
-            <p className={cx('mt-1 text-xs font-semibold', w.over ? 'text-red-600' : 'text-water-ink dark:text-blue-300')}>{w.over ? `water over by ${w.big}` : `${w.big} ${w.sub}`}</p>
-          </div>
-        </button>
-        <p className="mt-2 text-xs text-ink-3 dark:text-white/50">Tap the ring to switch eaten ⇄ remaining</p>
-      </Card>
+      {/* Hero: liquid calorie card. Tapping flips ALL numbers between eaten and remaining */}
+      <WaveFill pct={k.pct} color={k.over ? '#FF8A7A' : '#E67E50'} shape="hero" onClick={() => setFlip(!flip)} label={`${flip ? 'Showing remaining' : 'Showing eaten'} calories, ${k.big} ${k.over ? 'over' : k.sub}. Tap to switch.`} className="block min-h-[188px] w-full !px-6 !py-6">
+        <p className="text-[13px] font-semibold text-ink-2">{flip ? 'Calories remaining' : 'Eaten today'}</p>
+        <p className={cx('flex items-baseline gap-2 font-extrabold leading-none tracking-tight tabular', k.over && 'text-red-400')}><span className="text-[68px]">{k.over ? `+${k.big}` : k.big}</span><span className="text-base font-semibold">kcal</span></p>
+        <p className="mt-2 text-[13px] font-semibold">{k.over ? 'over your goal' : flip ? `of ${n0(goal)} kcal goal` : `${n0(Math.max(0, goal - t.kcal))} left of ${n0(goal)}`}</p>
+        <p className="mt-3 text-xs text-ink-2">Tap to switch eaten &#8644; remaining</p>
+      </WaveFill>
+      <div className="grid grid-cols-[1.1fr_.9fr] gap-3"><HydrationCard water={water} goal={p.waterGoal} onOpen={() => open('water', { date })} /><StepsCard date={date} /></div>
+      <div className="grid grid-cols-[.9fr_1.1fr] gap-3"><FastCard /><WeightCard /></div>
+      <WorkoutCard />
 
       {/* Macro cards, swipe for page 2 */}
       <section aria-label="Macros">
@@ -90,13 +86,6 @@ export default function Today() {
           </div>
         )}
       </section>
-
-      <HydrationCard water={water} goal={p.waterGoal} onOpen={() => open('water', { date })} />
-      <div className="grid grid-cols-2 gap-3">
-        <FastCard />
-        <div className="grid gap-3"><WorkoutCard /></div>
-      </div>
-      <StepsCard date={date} />
 
       <section aria-label="Recent logs">
         <div className="mb-2 flex items-center justify-between"><h2 className="text-lg font-bold">Recent logs</h2><button className="text-sm font-semibold text-brand-700 dark:text-brand-400" onClick={() => open('allLogs')}>View all ›</button></div>
@@ -121,18 +110,19 @@ function MacroCard({ label, unit, color, eaten, goal, flip, compact }: { label: 
   return (
     <Card className={compact ? 'p-3' : ''}>
       <Label>{flip ? `${label} remaining` : label}</Label>
-      <p className={cx('mt-1 font-extrabold tabular', compact ? 'text-xl' : 'text-2xl', s.over && 'text-red-600')}>{s.big}<span className="ml-0.5 text-sm font-semibold text-ink-3 dark:text-white/55">{unit}</span></p>
+      <p className={cx('mt-1 font-extrabold tabular', compact ? 'text-xl' : 'text-2xl', s.over && 'text-red-400')}>{s.big}<span className="ml-0.5 text-sm font-semibold text-ink-3 dark:text-white/55">{unit}</span></p>
       <p className="mb-2 break-words text-xs text-ink-2 dark:text-white/60">{s.over ? 'over by' : s.sub} {s.over ? '' : unit}</p>
-      <Bar pct={s.pct} color={s.over ? '#dc2626' : color} label={label} />
+      <Bar pct={s.pct} color={s.over ? '#FF8A7A' : color} label={label} />
     </Card>
   );
 }
 
 function HydrationCard({ water, goal, onOpen }: { water: number; goal: number; onOpen: () => void }) {
   return (
-    <WaveFill pct={water / goal} color="#2563eb" onClick={onOpen} label={`Daily hydration ${water} of ${goal} millilitres. Open water log`} className="w-full">
-      <div className="flex items-center justify-between"><div><Label>Daily Hydration</Label><p className="mt-1 text-3xl font-extrabold tabular text-water-ink dark:text-blue-300">{n0(water)} <span className="text-base font-semibold">mL</span></p></div>
-        <div className="text-right"><p className="text-2xl font-bold tabular">{Math.round((water / goal) * 100)}%</p><p className="text-xs text-ink-2 dark:text-white/60">of {n0(goal)} mL</p></div></div>
+    <WaveFill pct={water / goal} color="#7FD6BD" shape="a" onClick={onOpen} label={`Water ${water} of ${goal} millilitres, ${Math.round((water / goal) * 100)} percent. Open water log`} className="min-h-[132px] !p-5">
+      <p className="text-[13px] font-semibold text-ink-2">Water</p>
+      <p className="text-4xl font-extrabold leading-tight tracking-tight tabular">{n0(water)}<span className="text-sm font-semibold"> mL</span></p>
+      <p className="text-xs font-semibold">of {n0(goal)}</p>
     </WaveFill>
   );
 }
@@ -142,38 +132,49 @@ function FastCard() {
   const now = Date.now();
   const rem = running ? running.plannedEnd - now : 0; const extra = running && rem < 0;
   return (
-    <WaveFill pct={running ? Math.min(1, (now - running.start) / (running.plannedEnd - running.start)) : 0} color="#f97316" onClick={() => open('fast')} label="Fast" className="min-h-[132px]">
-      <Label>Fast</Label>
-      <p className="mt-1 text-2xl font-extrabold tabular">{running ? (extra ? `+${fmtHM(-rem)}` : fmtHM(rem)) : '0h 00m'}</p>
-      <p className="mt-0.5 break-words text-xs text-ink-2 dark:text-white/60">{running ? (extra ? 'Goal reached · still fasting' : 'remaining') : 'Tap to start fasting'}</p>
+    <WaveFill pct={running ? Math.min(1, (now - running.start) / (running.plannedEnd - running.start)) : 0} color="#B3C77E" shape="c" onClick={() => open('fast')} label="Fast" className="min-h-[132px] !p-5">
+      <p className="text-[13px] font-semibold text-ink-2">Fast</p>
+      <p className="text-3xl font-extrabold leading-tight tracking-tight tabular">{running ? (extra ? `+${fmtHM(-rem)}` : fmtHM(rem)) : '0h 00m'}</p>
+      <p className="break-words text-xs font-semibold">{running ? (extra ? 'Goal reached' : 'remaining') : 'Tap to start'}</p>
+    </WaveFill>
+  );
+}
+function WeightCard() {
+  const open = useUI((s) => s.open); const { profile: p, weights } = useProfile();
+  const first = weights[0]?.kg; const last = weights[weights.length - 1]?.kg;
+  const span = first !== undefined ? Math.abs(first - p.goalWeightKg) : 0;
+  const pct = first === undefined || last === undefined || !span ? 0 : Math.max(0, Math.min(1, (p.goalType === 'gain' ? last - first : first - last) / span));
+  return (
+    <WaveFill pct={pct} color="#D9A0C0" shape="d" onClick={() => open('weight')} label={last !== undefined ? `Weight ${last} kilograms, ${Math.round(pct * 100)} percent to goal. Open weight` : 'Weight. Log your first weigh-in'} className="min-h-[132px] !p-5">
+      <p className="text-[13px] font-semibold text-ink-2">Weight</p>
+      <p className="text-3xl font-extrabold leading-tight tracking-tight tabular">{last !== undefined ? last : '--'}<span className="text-sm font-semibold"> kg</span></p>
+      <p className="text-xs font-semibold">{last !== undefined && first !== undefined ? `${Math.round(pct * 100)}% to ${p.goalWeightKg} kg` : 'Tap to log'}</p>
     </WaveFill>
   );
 }
 function WorkoutCard() {
   const open = useUI((s) => s.open); const active = useTraining((s) => s.active);
   return (
-    <button onClick={() => open('workout')} aria-label="Open workout" className="flex min-h-[132px] flex-col justify-between rounded-3xl bg-night p-4 text-left text-white shadow-card">
-      <div className="flex items-center justify-between"><Label className="!text-white/60">Workout</Label><Icon n="dumbbell" size={18} className="text-brand-400" /></div>
-      <div><p className="text-xl font-extrabold">{active ? 'In progress' : 'Train'}</p><p className="text-xs text-white/60">{active ? active.name : 'Routines & history'}</p></div>
+    <button onClick={() => open('workout')} aria-label="Open workout" className="flex min-h-[64px] w-full items-center justify-between rounded-full bg-white py-3 pl-6 pr-3 text-left text-night focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-400">
+      <span><span className="block text-xs font-semibold opacity-70">Workout</span><span className="block text-xl font-extrabold">{active ? `${active.name} in progress` : 'Train'}</span></span>
+      <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-kcal text-night"><Icon n="dumbbell" size={22} /></span>
     </button>
   );
 }
 function StepsCard({ date }: { date: string }) {
   const open = useUI((s) => s.open); const stepsOn = useActivity((s) => s.stepsOn); useActivity((s) => s.logs); useActivity((s) => s.days);
-  const { profile: p, latestKg } = useProfile(); const steps = stepsOn(date);
-  const kg = latestKg(); const kcal = kcalBurned({ kg, steps, heightCm: p.heightCm });
+  const { profile: p } = useProfile(); const steps = stepsOn(date);
   return (
-    <WaveFill pct={steps / p.stepsGoal} color="#16a34a" onClick={() => open('steps', { date })} label={`Steps ${steps} of ${p.stepsGoal}. Open steps`} className="w-full">
-      <div className="flex items-center justify-between">
-        <div><Label>Steps Today</Label><p className="mt-1 text-3xl font-extrabold tabular">{n0(steps)}</p></div>
-        <div className="text-right text-sm text-ink-2 dark:text-white/70"><p>{stepsToKm(steps, p.heightCm).toFixed(2)} km</p>{kcal !== undefined && <p className="text-kcal-ink dark:text-kcal">{kcal} kcal</p>}<p className="text-xs">goal {n0(p.stepsGoal)}</p></div>
-      </div>
+    <WaveFill pct={steps / p.stepsGoal} color="#EBC95C" shape="b" onClick={() => open('steps', { date })} label={`Steps ${steps} of ${p.stepsGoal}. Open steps`} className="min-h-[132px] !p-5">
+      <p className="text-[13px] font-semibold text-ink-2">Steps</p>
+      <p className="text-3xl font-extrabold leading-tight tracking-tight tabular">{n0(steps)}</p>
+      <p className="text-xs font-semibold">of {n0(p.stepsGoal)} &middot; {stepsToKm(steps, p.heightCm).toFixed(1)} km</p>
     </WaveFill>
   );
 }
 
 function MacroRow({ m }: { m: Macros }) {
-  return (<p className="mt-1 flex flex-wrap gap-x-3 text-xs font-medium"><span className="text-brand-700 dark:text-brand-400">P {n0(m.p)}g</span><span className="text-yellow-700 dark:text-yellow-400">F {n0(m.f)}g</span><span className="text-blue-700 dark:text-blue-300">C {n0(m.c)}g</span></p>);
+  return (<p className="mt-1 flex flex-wrap gap-x-3 text-xs font-medium"><span className="text-brand-700 dark:text-brand-400">P {n0(m.p)}g</span><span className="text-mustard dark:text-mustard">F {n0(m.f)}g</span><span className="text-water dark:text-water">C {n0(m.c)}g</span></p>);
 }
 function RecentLogs({ meals }: { meals: Meal[] }) {
   const open = useUI((s) => s.open);
@@ -199,12 +200,12 @@ function DayCard({ date, meals, totals, water }: { date: string; meals: Meal[]; 
           {MEAL_SLOTS.map((slot) => { const l = meals.filter((m) => m.slot === slot); if (!l.length) return null; return (
             <div key={slot}><Label className="mb-1">{slot}</Label><ul className="divide-y divide-black/5 dark:divide-white/10">{l.map((m) => { const e = effective(m); return (
               <li key={m.id}><button onClick={() => open('mealDetail', { id: m.id })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left"><span className="min-w-0"><span className="block break-words font-medium">{m.name}</span><span className="block text-xs text-ink-2 dark:text-white/60">{n0(e.grams)} g · {m.time}</span>
-                <span className="mt-1 flex h-1.5 w-28 overflow-hidden rounded-full"><span style={{ flex: e.p * 4 + 0.01, background: '#16a34a' }} /><span style={{ flex: e.f * 9 + 0.01, background: '#eab308' }} /><span style={{ flex: e.c * 4 + 0.01, background: '#3b82f6' }} /></span></span>
+                <span className="mt-1 flex h-1.5 w-28 overflow-hidden rounded-full"><span style={{ flex: e.p * 4 + 0.01, background: '#B3C77E' }} /><span style={{ flex: e.f * 9 + 0.01, background: '#EBC95C' }} /><span style={{ flex: e.c * 4 + 0.01, background: '#D9A0C0' }} /></span></span>
                 <span className="font-bold tabular">{n0(e.kcal)}</span></button></li>); })}</ul></div>); })}
-          {water > 0 && <div><Label className="mb-1">Water</Label><p className="flex justify-between py-1 text-sm"><span>{n0(water)} mL</span><span className="text-water-ink dark:text-blue-300">hydration</span></p></div>}
+          {water > 0 && <div><Label className="mb-1">Water</Label><p className="flex justify-between py-1 text-sm"><span>{n0(water)} mL</span><span className="text-water-ink dark:text-water">hydration</span></p></div>}
           <p className="text-center text-xs text-ink-3 dark:text-white/50">Tap any entry to edit or delete</p>
         </div>)}
     </Card>
   );
 }
-void PRESETS; void Chip; void hhmm;
+void PRESETS; void Chip; void hhmm; void Ring; void kcalBurned;

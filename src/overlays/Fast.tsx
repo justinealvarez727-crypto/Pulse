@@ -31,7 +31,7 @@ function Pills({ date, big }: { date: string; big?: boolean }) {
 function WindowIntake({ date }: { date: string }) {
   const plan = useFasting((s) => s.plan); const meals = useNutrition((s) => s.meals); const goal = useProfile((s) => s.profile.targets.kcal);
   const kcal = meals.filter((m) => m.date === date && !inFastWindow(plan, Number(m.time.slice(0, 2)) * 60)).reduce((a, m) => a + (m.kcal * m.portion) / 100, 0);
-  return (<Card><Label>Window intake</Label><p className="mb-2 mt-1 text-xl font-bold tabular"><span className="text-kcal-ink dark:text-kcal">{Math.round(kcal).toLocaleString()}</span> / {goal.toLocaleString()} kcal</p><Bar pct={kcal / goal} color="#f97316" label="Window intake" /></Card>);
+  return (<Card><Label>Window intake</Label><p className="mb-2 mt-1 text-xl font-bold tabular"><span className="text-kcal-ink dark:text-kcal">{Math.round(kcal).toLocaleString()}</span> / {goal.toLocaleString()} kcal</p><Bar pct={kcal / goal} color="#E67E50" label="Window intake" /></Card>);
 }
 
 export function FastScreen({ close }: OP) {
@@ -48,7 +48,7 @@ export function FastScreen({ close }: OP) {
       </div>}>
       <div className="space-y-3 pt-1">
         <button onClick={() => open('fastPlan')} className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-card dark:bg-night-card" aria-label="Edit fasting plan">
-          <div className="relative grid place-items-center"><Ring size={96} stroke={9} pct={el / total} color={done ? '#16a34a' : '#f97316'} track="rgba(249,115,22,.15)" /><span className="absolute text-center text-xs font-bold leading-tight">{running ? <>{fmtHM(done ? el : el)}<br /><span className="font-normal text-ink-3">elapsed</span></> : <>{plan.hours}<br />hrs</>}</span></div>
+          <div className="relative grid place-items-center"><Ring size={96} stroke={9} pct={el / total} color={done ? '#B3C77E' : '#E67E50'} track="rgba(249,115,22,.15)" /><span className="absolute text-center text-xs font-bold leading-tight">{running ? <>{fmtHM(done ? el : el)}<br /><span className="font-normal text-ink-3">elapsed</span></> : <>{plan.hours}<br />hrs</>}</span></div>
           <div className="min-w-0 flex-1"><Label>{plan.preset} Plan · tap to edit</Label><p className="text-2xl font-extrabold">{plan.hours} hrs</p><p className="break-words text-sm text-ink-2 dark:text-white/70">Eat window {fmt12(w.from)} – {fmt12(w.to)}</p>
             {running && <p className="mt-1 text-sm font-semibold text-orange-700 dark:text-orange-300">{done ? `Complete · +${fmtHM(el - total)} extra` : `${fmtHM(total - el)} remaining`}</p>}</div>
         </button>
