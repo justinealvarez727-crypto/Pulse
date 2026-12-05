@@ -29,9 +29,21 @@ export function LogChooser({ p, close }: OP) {
 interface Item { id: string; name: string; grams: number; manual?: { kcal: number; p: number; f: number; c: number }; open?: boolean }
 type Line = { name: string; grams: number; matched: 'pantry' | 'table' | 'manual' | null; macros: Macros };
 export function LogMeal({ p, close }: OP) {
-  const date = (p.date as string) ?? useUI.getState().date; const { addMeal, pantry, meals } = useNutrition();
+  const date = (p.date as string) ?? useUI.getState().date; const { addMeal, pantry, meals, ingredients } = useNutrition(); const [focus, setFocus] = useState<string | null>(null); const [act, setAct] = useState(0);
   const [items, setItems] = useState<Item[]>([{ id: uid(), name: '', grams: 100 }]); const [panel, setPanel] = useState<null | 'pantry' | 'list' | 'history'>((p.panel as 'pantry') ?? null); const [q, setQ] = useState('');
   const [res, setRes] = useState<ReturnType<typeof run> | null>(null); const [slot, setSlot] = useState<MealSlot>(slotNow());
+  /** Prediction pool: your pantry first, then foods you logged before, then saved + built-in ingredients. */
+  const pool = useMemo(() => {
+    const seen = new Set<string>(); const out: { name: string; grams: number; kcal: number; src: string }[] = [];
+    const add = (name: string, grams: number, kcal: number, src: string) => { const k = name.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push({ name: name.trim(), grams, kcal, src }); } };
+    pantry.forEach((f) => add(f.name, f.grams, f.macros.kcal, 'Pantry'));
+    meals.forEach((m) => m.desc.split(', ').forEach((x) => { const g = x.match(/^(\d+(?:\.\d+)?)g (.*)$/); if (g) add(g[2], Number(g[1]), 0, 'Recent'); }));
+    [...ingredients, ...BUILTIN_INGREDIENTS].forEach((i) => add(i.name, 100, i.per100.kcal, 'Ingredient'));
+    return out;
+  }, [pantry, meals, ingredients]);
+  const suggest = (q: string) => { const n = q.trim().toLowerCase(); if (!n) return []; const starts: typeof pool = []; const words: typeof pool = []; const has: typeof pool = [];
+    for (const f of pool) { const l = f.name.toLowerCase(); if (l === n) continue; if (l.startsWith(n)) starts.push(f); else if (l.split(/[\s(),-]+/).some((w) => w.startsWith(n))) words.push(f); else if (l.includes(n)) has.push(f); }
+    return [...starts, ...words, ...has].slice(0, 5); };
   const pf = (n: string) => pantry.find((f) => f.name.toLowerCase() === n.trim().toLowerCase());
   /** Where does this item's nutrition come from? pantry → built-in table → your manual numbers → nothing (not on list). */
   const lineOf = (i: Item): Line => {
@@ -55,7 +67,7 @@ export function LogMeal({ p, close }: OP) {
         <div className="flex h-3 overflow-hidden rounded-full"><span style={{ flex: t.p * 4 + 0.01, background: '#B3C77E' }} /><span style={{ flex: t.f * 9 + 0.01, background: '#EBC95C' }} /><span style={{ flex: t.c * 4 + 0.01, background: '#D9A0C0' }} /></div>
         <div className="grid grid-cols-4 gap-2 text-center">{[['Protein', t.p], ['Carbs', t.c], ['Fat', t.f], ['Fiber', t.fiber]].map(([l, v]) => <Card key={l as string} className="!p-2"><Label>{l as string}</Label><p className="font-bold">{(v as number).toFixed(1)}g</p></Card>)}</div>
         <div><Label className="mb-1">Meal</Label><div className="flex flex-wrap gap-2">{MEAL_SLOTS.map((s) => <Chip key={s} on={slot === s} onClick={() => setSlot(s)}>{s}</Chip>)}</div></div>
-        <div><Label className="mb-1">Each item</Label><ul className="space-y-2">{res.lines.map((l, i) => (<li key={i} className="rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold">{l.grams} g {l.name}</p><SourceBadge src={l.matched} /></div><b className="shrink-0 tabular text-kcal-ink dark:text-kcal">{l.matched ? `${r0(l.macros.kcal)} kcal` : '—'}</b></div>{l.matched && <p className="mt-1 text-xs text-ink-2 dark:text-white/65">P {l.macros.p.toFixed(1)}g · C {l.macros.c.toFixed(1)}g · F {l.macros.f.toFixed(1)}g · Fiber {l.macros.fiber.toFixed(1)}g</p>}</li>))}</ul></div>
+        <div><Label className="mb-1">Each item</Label><ul className="space-y-2">{res.lines.map((l, i) => (<li key={i} className="pebble p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold">{l.grams} g {l.name}</p><SourceBadge src={l.matched} /></div><b className="shrink-0 tabular text-kcal-ink dark:text-kcal">{l.matched ? `${r0(l.macros.kcal)} kcal` : '—'}</b></div>{l.matched && <p className="mt-1 text-xs text-ink-2 dark:text-white/65">P {l.macros.p.toFixed(1)}g · C {l.macros.c.toFixed(1)}g · F {l.macros.f.toFixed(1)}g · Fiber {l.macros.fiber.toFixed(1)}g</p>}</li>))}</ul></div>
         {res.unmatched.length > 0 && <p role="alert" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">Not on the list (counted as 0): {res.unmatched.join(', ')}. Go back with “Edit meal” and tap “Enter macros” on that item, or use Enter macros from the + menu.</p>}</div>
     </Sheet>); }
 
@@ -69,9 +81,17 @@ export function LogMeal({ p, close }: OP) {
           {pantry.length === 0 ? <p className="py-4 text-center text-sm text-ink-2">Pantry is empty — save foods from “My pantry” first.</p> : <ul className="mt-2 space-y-1">{pantry.filter((f) => f.name.toLowerCase().includes(q.toLowerCase())).map((f) => <li key={f.id}><button className="flex w-full justify-between rounded-xl p-2 text-left hover:bg-black/5" onClick={() => setItems((l) => [...l.filter((i) => i.name.trim()), { id: uid(), name: f.name, grams: f.grams }])}><span className="break-words font-medium">{f.name}</span><span className="text-sm text-ink-2">{f.grams}g · {r0(f.macros.kcal)} kcal</span></button></li>)}</ul>}</Card>)}
         {(panel === 'list' || panel === 'history') && (<Card><Label className="mb-2">{panel === 'list' ? 'Past logs' : 'Tap to reuse'}</Label>{uniq.length === 0 ? <p className="py-3 text-center text-sm text-ink-2">No past logs yet.</p> : <ul className="space-y-1">{uniq.map((m) => <li key={m.id}><button disabled={panel === 'list'} className="flex w-full justify-between gap-2 rounded-xl p-2 text-left enabled:hover:bg-black/5" onClick={() => { setItems(m.desc.split(', ').map((x) => { const g = x.match(/^(\d+(?:\.\d+)?)g (.*)$/); return { id: uid(), grams: g ? Number(g[1]) : 100, name: g ? g[2] : x }; })); setPanel(null); }}><span className="break-words text-sm">{m.desc}</span><span className="shrink-0 text-xs text-ink-2">{shortDate(m.date)}</span></button></li>)}</ul>}</Card>)}
         <ul className="space-y-2">{items.map((i, idx) => { const ln = i.name.trim() && i.grams > 0 ? lineOf(i) : null; return (<li key={i.id} className="rounded-2xl bg-white p-2 shadow-card dark:bg-night-card"><div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1"><Input label="Food" placeholder="e.g. chicken breast cooked" value={i.name} onChange={(e) => set(i.id, { name: e.target.value })} data-autofocus={idx === 0 ? true : undefined} /></div>
+          <div className="min-w-0 flex-1"><Input label="Food" placeholder="e.g. chicken breast cooked" value={i.name} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={focus === i.id && suggest(i.name).length > 0} aria-controls={`sg-${i.id}`}
+            onChange={(e) => { set(i.id, { name: e.target.value }); setAct(0); }} onFocus={() => { setFocus(i.id); setAct(0); }} onBlur={() => setFocus((f) => (f === i.id ? null : f))}
+            onKeyDown={(e) => { const sg = suggest(i.name); if (!sg.length) return; if (e.key === 'ArrowDown') { e.preventDefault(); setAct((a) => Math.min(sg.length - 1, a + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setAct((a) => Math.max(0, a - 1)); } else if (e.key === 'Enter' || (e.key === 'ArrowRight' && e.currentTarget.selectionStart === i.name.length)) { e.preventDefault(); const f = sg[act] ?? sg[0]; set(i.id, { name: f.name, ...(f.src === 'Pantry' ? { grams: f.grams } : {}) }); } }}
+            data-autofocus={idx === 0 ? true : undefined} /></div>
           <div className="w-24"><NumInput label="G" value={i.grams || ''} onChange={(n) => set(i.id, { grams: n })} /></div>
           <IconBtn n="x" label={`Remove item ${idx + 1}`} onClick={() => setItems((l) => (l.length > 1 ? l.filter((x) => x.id !== i.id) : l))} /></div>
+          {focus === i.id && (() => { const sg = suggest(i.name); const q = i.name.trim().length; return sg.length > 0 && (
+            <ul id={`sg-${i.id}`} role="listbox" aria-label="Suggested foods" className="mt-1 overflow-hidden rounded-2xl border border-night-line bg-night">{sg.map((f, k) => (
+              <li key={f.name} role="option" aria-selected={k === act}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { set(i.id, { name: f.name, ...(f.src === 'Pantry' ? { grams: f.grams } : {}) }); setAct(0); }} className={cx('flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left', k === act && 'bg-white/10')}>
+                <span className="min-w-0 break-words"><span className="text-white/60">{f.name.slice(0, f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()) < 0 ? 0 : f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()))}</span><b>{f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()) < 0 ? f.name : f.name.slice(f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()), f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()) + q)}</b><span className="text-white/60">{f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()) < 0 ? '' : f.name.slice(f.name.toLowerCase().indexOf(i.name.trim().toLowerCase()) + q)}</span></span>
+                <span className="shrink-0 text-[11px] font-semibold text-ink-2">{f.src === 'Pantry' ? `${f.grams} g · ${r0(f.kcal)} kcal` : f.src === 'Ingredient' ? `${r0(f.kcal)} kcal/100 g` : f.src}</span></button></li>))}</ul>); })()}
           {ln && (<div className="mt-2 px-1"><div className="flex flex-wrap items-center gap-2"><SourceBadge src={ln.matched} />{!ln.matched && <button className="text-xs font-semibold text-brand-700 underline dark:text-brand-400" onClick={() => set(i.id, { open: !i.open, manual: i.manual ?? { kcal: 0, p: 0, f: 0, c: 0 } })}>{i.open ? 'Hide' : 'Enter macros'}</button>}</div>
             {ln.matched && <p className="mt-1 text-xs text-ink-2 dark:text-white/65"><b className="text-kcal-ink dark:text-kcal">{r0(ln.macros.kcal)} kcal</b> · P {ln.macros.p.toFixed(1)}g · C {ln.macros.c.toFixed(1)}g · F {ln.macros.f.toFixed(1)}g</p>}
             {!ln.matched && i.open && i.manual && <div className="mt-2 grid grid-cols-4 gap-2">{([['kcal', 'Kcal'], ['p', 'P (g)'], ['c', 'C (g)'], ['f', 'F (g)']] as const).map(([k, l]) => <NumInput key={k} label={l} value={i.manual![k] || ''} onChange={(n) => set(i.id, { manual: { ...i.manual!, [k]: n } })} />)}</div>}</div>)}</li>); })}</ul>
@@ -103,15 +123,15 @@ export function EnterMacros({ p, close }: OP) {
     <Sheet onClose={close} title="Log a meal" subtitle="Enter the macros yourself" footer={<div className="flex gap-2 pb-1"><Btn v="ghost" className="flex-1" onClick={close}>Cancel</Btn><Btn className="flex-1" disabled={!ok} onClick={save}>Log it</Btn></div>}>
       <div className="space-y-4 pt-1"><div className="flex flex-wrap gap-2">{MEAL_SLOTS.map((s) => <Chip key={s} on={slot === s} onClick={() => setSlot(s)}>{s}</Chip>)}</div>
         <Input label="Food name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-autofocus />
-        <section className="rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><Label className="mb-2">1 · Standard serving (from the label)</Label>
+        <section className="pebble p-3"><Label className="mb-2">1 · Standard serving (from the label)</Label>
           <NumInput label="Serving size" unit="g" value={f.serving || ''} onChange={n('serving')} />
           <p className="my-2 text-xs text-ink-2 dark:text-white/65">Enter the nutrition for ONE serving of {f.serving || 0} g:</p>
           <div className="grid grid-cols-2 gap-3"><NumInput label="Calories" value={f.kcal || ''} onChange={n('kcal')} /><NumInput label="Protein" unit="g" value={f.p || ''} onChange={n('p')} /><NumInput label="Fats" unit="g" value={f.f || ''} onChange={n('f')} /><NumInput label="Carbs" unit="g" value={f.c || ''} onChange={n('c')} /><NumInput label="Fiber" unit="g" value={f.fiber || ''} onChange={n('fiber')} /><NumInput label="Sugar (g) opt" value={f.sugar || ''} onChange={n('sugar')} /><NumInput label="Sodium (mg) opt" value={f.sodium || ''} onChange={n('sodium')} /><NumInput label="Cholesterol (mg) opt" value={f.chol || ''} onChange={n('chol')} /></div></section>
-        <section className="rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><Label className="mb-2">2 · How much did you actually eat?</Label>
+        <section className="pebble p-3"><Label className="mb-2">2 · How much did you actually eat?</Label>
           <Segmented label="Measure by" value={mode} onChange={setMode} options={[{ id: 'servings', label: 'Servings' }, { id: 'grams', label: 'Grams' }]} />
           <div className="mt-3">{mode === 'servings' ? <div><Stepper label="servings eaten" value={qty} step={0.5} min={0.5} max={50} onChange={setQty} format={(v) => `${v} ×`} /><p className="mt-1 text-center text-xs text-ink-3">= {Math.round(eatenG * 10) / 10} g</p></div> : <NumInput label="Amount eaten" unit="g" value={grams || ''} onChange={setGrams} hint={`= ${Math.round(k * 100) / 100} servings`} />}</div>
           <div className="mt-3 rounded-xl bg-kcal-soft p-3 text-kcal-ink dark:bg-kcal/20 dark:text-kcal"><p className="text-3xl font-extrabold tabular">{Math.round(f.kcal * k)} <span className="text-sm">kcal</span></p><p className="text-sm">P {(f.p * k).toFixed(1)}g · F {(f.f * k).toFixed(1)}g · C {(f.c * k).toFixed(1)}g · Fiber {(f.fiber * k).toFixed(1)}g</p></div></section>
-        <label className="flex items-center justify-between rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><span><b className="block">Save to pantry</b><span className="text-xs text-ink-2 dark:text-white/65">Reuse this serving in one tap next time</span></span><Toggle on={keep} onChange={setKeep} label="Save to pantry" /></label>
+        <label className="flex items-center justify-between pebble p-3"><span><b className="block">Save to pantry</b><span className="text-xs text-ink-2 dark:text-white/65">Reuse this serving in one tap next time</span></span><Toggle on={keep} onChange={setKeep} label="Save to pantry" /></label>
         <p className="text-center text-xs text-ink-3 dark:text-white/50">Full control. No AI — you decide every number. Nothing is saved until you tap “Log it”.</p></div>
     </Sheet>
   );
@@ -127,8 +147,16 @@ export function MyPantry({ close }: OP) {
   return (
     <Sheet onClose={close} title="My pantry" subtitle="Save once · log instantly forever" trailing={<Btn className="!min-h-[36px] !px-3" onClick={() => setMode('menu')}>+ ADD</Btn>}>
       {pantry.length === 0 ? <Empty icon="star" title="Your pantry is empty" text="Save foods with your own macro values and reuse them in one tap." action={<Btn onClick={() => setMode('menu')}>ADD YOUR FIRST FOOD</Btn>} /> : (
-        <ul className="space-y-2 pt-1">{pantry.map((x) => <li key={x.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><div className="min-w-0 flex-1"><p className="break-words font-semibold">{x.name}</p><p className="text-xs text-ink-2 dark:text-white/60">{x.grams}g · {r0(x.macros.kcal)} kcal · P {r0(x.macros.p)} F {r0(x.macros.f)} C {r0(x.macros.c)}</p></div><IconBtn n="trash" label={`Delete ${x.name}`} onClick={() => removePantry(x.id)} /></li>)}</ul>)}
-    </Sheet>
+        <ul className="space-y-2.5 pt-1">{pantry.map((x) => { const m = x.macros; return (
+          <li key={x.id} className="pebble flex items-center gap-3 px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-bold leading-snug">{x.name}</p>
+              <p className="mt-0.5 text-xs text-ink-2">{x.grams} g &middot; P {r0(m.p)} &middot; F {r0(m.f)} &middot; C {r0(m.c)}</p>
+              <span aria-hidden className="mt-2 flex h-1.5 w-32 overflow-hidden rounded-full bg-white/10"><span style={{ flex: m.p * 4 + 0.01, background: '#B3C77E' }} /><span style={{ flex: m.f * 9 + 0.01, background: '#EBC95C' }} /><span style={{ flex: m.c * 4 + 0.01, background: '#D9A0C0' }} /></span>
+            </div>
+            <div className="text-right"><p className="text-2xl font-extrabold leading-none tabular text-kcal-ink">{r0(m.kcal)}</p><p className="text-[11px] font-semibold text-ink-2">kcal</p></div>
+            <IconBtn n="trash" label={`Delete ${x.name}`} onClick={() => removePantry(x.id)} className="text-ink-2" />
+          </li>); })}</ul>)}    </Sheet>
   );
 }
 
@@ -139,7 +167,7 @@ export function Recipes({ p, close }: OP) {
     <Sheet onClose={close} title="Recipes" subtitle={r ? 'Log by the weight you ate' : undefined}>
       {recipes.length === 0 ? <Empty icon="kitchen" title="No saved recipes yet" text="Cook one from the Kitchen tab and it shows up here." action={<Btn onClick={() => { useUI.getState().closeAll(); useUI.getState().setTab('kitchen'); }}>Open kitchen</Btn>} /> : (
         <ul className="space-y-2 pt-1">{recipes.map((x) => { const t = recipeTotals(x); const on = sel === x.id; return (
-          <li key={x.id} className="rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><button className="w-full text-left" onClick={() => setSel(on ? null : x.id)} aria-expanded={on}><p className="font-bold">{x.name}</p><p className="text-xs text-ink-2 dark:text-white/60">{r0(t.per100.kcal)} kcal / 100 g · {r0(t.perServing.kcal)} kcal / serving</p></button>
+          <li key={x.id} className="pebble p-3"><button className="w-full text-left" onClick={() => setSel(on ? null : x.id)} aria-expanded={on}><p className="font-bold">{x.name}</p><p className="text-xs text-ink-2 dark:text-white/60">{r0(t.per100.kcal)} kcal / 100 g · {r0(t.perServing.kcal)} kcal / serving</p></button>
             {on && <div className="mt-3 space-y-3"><NumInput label="Weight eaten" unit="g" value={g || ''} onChange={setG} /><div className="flex flex-wrap gap-2">{MEAL_SLOTS.map((s) => <Chip key={s} on={slot === s} onClick={() => setSlot(s)}>{s}</Chip>)}</div><p className="text-sm font-semibold text-kcal-ink">≈ {r0((t.per100.kcal * g) / 100)} kcal</p>
               <Btn block disabled={g <= 0} onClick={() => { const m = scaleMacros(t.per100, g / 100); addMeal({ ...m, name: x.name, desc: `${g}g ${x.name}`, grams: g, date, slot, time: date === getToday() ? hhmm() : '12:00' }); useUI.getState().say('Meal logged'); useUI.getState().closeAll(); }}>Log it</Btn></div>}</li>); })}</ul>)}
     </Sheet>

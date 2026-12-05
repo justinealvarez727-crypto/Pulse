@@ -5,7 +5,10 @@ import { storage, KEY } from './persist';
 import { uid, ymd } from '@/lib/date';
 import { BUILTIN_EXERCISES, exerciseIndex } from '@/data/exercises';
 
-export const ROUTINE_COLORS = ['#B3C77E', '#7FD6BD', '#E67E50', '#A9B8F0', '#e11d48', '#7FD6BD', '#EBC95C', '#db2777', '#4f46e5', '#65a30d'];
+export const ROUTINE_COLORS = ['#B3C77E', '#7FD6BD', '#E67E50', '#EBC95C', '#D9A0C0', '#A9B8F0'];
+/** Routines saved before the Kelp & Clay theme keep their old neon colours in storage: map them onto the new palette. */
+const LEGACY: Record<string, string> = { '#16a34a': '#B3C77E', '#2563eb': '#A9B8F0', '#f97316': '#E67E50', '#e11d48': '#D9A0C0', '#db2777': '#D9A0C0', '#4f46e5': '#A9B8F0', '#65a30d': '#B3C77E', '#eab308': '#EBC95C', '#0891b2': '#7FD6BD', '#7c3aed': '#A9B8F0', '#dc2626': '#E67E50', '#3b82f6': '#A9B8F0', '#a855f7': '#A9B8F0', '#ca8a04': '#EBC95C', '#ec4899': '#D9A0C0', '#15803d': '#B3C77E' };
+export const tone = (hex: string | undefined) => { const h = (hex ?? '').toLowerCase(); return LEGACY[h] ?? (ROUTINE_COLORS.some((c) => c.toLowerCase() === h) ? hex! : ROUTINE_COLORS[Math.abs([...h].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % ROUTINE_COLORS.length]); };
 export const DEFAULT_REST = 150;
 export const newSet = (): SetTarget => ({ kg: 0, reps: 5, sec: 60, km: 0 });
 const isCardioType = (id: string) => ['treadmill', 'distance_duration'].includes(exerciseIndex.get(id)?.type ?? '');
@@ -24,9 +27,9 @@ export function defaultRoutines(): Routine[] {
 /** One continuous cardio block: a single time-based set of `min` minutes. */
 const block = (id: string, min: number): RoutineExercise => ({ ...mkEx(id, 1), target: 'time', rest: 0, sets: [{ kg: 0, reps: 0, sec: min * 60, km: 0, ...(id === 'zone-2-treadmill-incline-walk' ? { incline: 6, speed: 5 } : {}) }] });
 export const READY_MADE: Omit<Routine, 'id'>[] = [
-  { name: 'Zone 2 Run', desc: 'Easy conversational-pace run, 45 min.', category: 'Cardio', color: ROUTINE_COLORS[6], warmup: [mkEx('light-jog-in-place', 1), mkEx('leg-swings', 1)].map((e) => ({ ...e, target: 'time' as const, rest: 0, sets: [{ kg: 0, reps: 0, sec: 120, km: 0 }] })), main: [block('zone-2-run', 45)], cooldown: [] },
-  { name: 'Zone 2 Bike', desc: 'Steady easy ride, 60 min.', category: 'Cardio', color: ROUTINE_COLORS[7], warmup: [], main: [block('zone-2-cycling', 60)], cooldown: [] },
-  { name: 'Zone 2 Walk & Row', desc: 'Incline walk then rowing, 30 + 20 min.', category: 'Cardio', color: ROUTINE_COLORS[8], warmup: [], main: [block('zone-2-treadmill-incline-walk', 30), block('zone-2-rowing', 20)], cooldown: [] },
+  { name: 'Zone 2 Run', desc: 'Easy conversational-pace run, 45 min.', category: 'Cardio', color: ROUTINE_COLORS[0], warmup: [mkEx('light-jog-in-place', 1), mkEx('leg-swings', 1)].map((e) => ({ ...e, target: 'time' as const, rest: 0, sets: [{ kg: 0, reps: 0, sec: 120, km: 0 }] })), main: [block('zone-2-run', 45)], cooldown: [] },
+  { name: 'Zone 2 Bike', desc: 'Steady easy ride, 60 min.', category: 'Cardio', color: ROUTINE_COLORS[1], warmup: [], main: [block('zone-2-cycling', 60)], cooldown: [] },
+  { name: 'Zone 2 Walk & Row', desc: 'Incline walk then rowing, 30 + 20 min.', category: 'Cardio', color: ROUTINE_COLORS[2], warmup: [], main: [block('zone-2-treadmill-incline-walk', 30), block('zone-2-rowing', 20)], cooldown: [] },
   { name: 'Upper Body', desc: 'Chest, back, shoulders and arms.', category: 'Upper', color: ROUTINE_COLORS[3], warmup: [], cooldown: [], main: ['dumbbell-bench-press', 'one-arm-dumbbell-row', 'dumbbell-shoulder-press', 'seated-cable-row', 'hammer-curl', 'triceps-pushdown'].map((i) => mkEx(i, 3)) },
   { name: 'Full Body A', desc: 'Squat, press, row — three days a week.', category: 'Full Body', color: ROUTINE_COLORS[4], warmup: [], cooldown: [], main: ['barbell-back-squat', 'barbell-bench-press', 'bent-over-barbell-row', 'plank'].map((i) => mkEx(i, 3)) },
   { name: 'Core & Glutes', desc: 'Hips, glutes and trunk stability.', category: 'Lower', color: ROUTINE_COLORS[5], warmup: [], cooldown: [], main: ['barbell-hip-thrust', 'bulgarian-split-squat', 'cable-crunch', 'side-plank'].map((i) => mkEx(i, 3)) },

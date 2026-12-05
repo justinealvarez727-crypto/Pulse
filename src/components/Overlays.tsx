@@ -17,6 +17,7 @@ const REG: Record<string, ComponentType<OP>> = {
   editMeal: L(() => import('@/overlays/Meals'), 'EditMeal'), datePick: L(() => import('@/overlays/Meals'), 'DatePick'), allLogs: L(() => import('@/overlays/Meals'), 'AllLogs'),
   workout: L(() => import('@/overlays/Workout'), 'WorkoutScreen'), newRoutine: L(() => import('@/overlays/Workout'), 'NewRoutine'), explore: L(() => import('@/overlays/Workout'), 'Explore'),
   routineEditor: L(() => import('@/overlays/Routine'), 'RoutineEditor'), activeWorkout: L(() => import('@/overlays/Routine'), 'ActiveWorkoutScreen'),
+  photoView: L(() => import('@/overlays/PhotoView'), 'PhotoView'),
   picker: L(() => import('@/overlays/Picker'), 'Picker'), customExercise: L(() => import('@/overlays/Picker'), 'CustomExercise'), planner: L(() => import('@/overlays/Planner'), 'Planner'),
   cook: L(() => import('@/overlays/Cook'), 'Cook'), ingredients: L(() => import('@/overlays/Cook'), 'Ingredients'), kitchenPantry: L(() => import('@/overlays/Meals'), 'MyPantry'),
   goals: L(() => import('@/overlays/Goals'), 'GoalsMenu'), goalSet: L(() => import('@/overlays/Goals'), 'GoalSet'), goalCustom: L(() => import('@/overlays/Goals'), 'CustomGoal'),

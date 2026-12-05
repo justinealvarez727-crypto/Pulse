@@ -12,3 +12,7 @@ input[type='number']::-webkit-inner-spin-button { display: none; }
 .snap-x-p { scroll-snap-type: x mandatory; } .snap-x-p > * { scroll-snap-align: center; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
 .skip-link { @apply absolute left-2 top-2 z-[100] -translate-y-20 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-ink focus:translate-y-0; }
+
+/* Kelp & Clay list rows: "pebbles" with alternating organic corners */
+.pebble { border: 1px solid #3A4733; background: #212A1D; border-radius: 28px 10px 28px 10px; }
+:is(li, .space-y-2 > *, .space-y-1 > *):nth-child(even) > .pebble, .pebble:nth-child(even) { border-radius: 10px 28px 10px 28px; }

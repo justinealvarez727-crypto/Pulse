@@ -27,13 +27,13 @@ export function CustomGoal({ close }: OP) {
 }
 export function Zigzag({ close }: OP) {
   const { profile: p, setProfile } = useProfile(); const [on, setOn] = useState(p.zigzag.on); const [k, setK] = useState(p.zigzag.kcal); const avg = Math.round(k.reduce((a, b) => a + b, 0) / 7);
-  return (<Sheet onClose={close} back={close} title="Zigzag method" subtitle="A different calorie goal for each weekday." footer={<Btn block onClick={() => { setProfile({ zigzag: { on, kcal: k } }); close(); }}>Save</Btn>}><div className="space-y-3 pt-1"><div className="flex items-center justify-between rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><span className="font-bold">Use zigzag</span><Toggle on={on} onChange={setOn} label="Use zigzag" /></div>
+  return (<Sheet onClose={close} back={close} title="Zigzag method" subtitle="A different calorie goal for each weekday." footer={<Btn block onClick={() => { setProfile({ zigzag: { on, kcal: k } }); close(); }}>Save</Btn>}><div className="space-y-3 pt-1"><div className="flex items-center justify-between pebble p-3"><span className="font-bold">Use zigzag</span><Toggle on={on} onChange={setOn} label="Use zigzag" /></div>
     <div className="grid grid-cols-2 gap-3">{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => <NumInput key={d} label={d} value={k[i]} onChange={(v) => setK(k.map((x, j) => (j === i ? v : x)))} />)}</div>
     <p className="text-sm text-ink-2 dark:text-white/70">Weekly average: <b>{avg}</b> kcal (target {p.targets.kcal})</p><Btn v="ghost" block onClick={() => setK(zigzag(p.targets.kcal))}>Auto-fill around {p.targets.kcal} kcal</Btn></div></Sheet>);
 }
 export function Track({ close }: OP) {
   const { profile: p, setProfile } = useProfile(); const rows: [keyof typeof p.track, string][] = [['fiber', 'Fiber'], ['sugar', 'Sugar'], ['sodium', 'Sodium'], ['chol', 'Cholesterol']];
-  return (<Sheet onClose={close} back={close} title="Track" subtitle="Choose which macros show on the dashboard. Calories, protein, fats and carbs always show."><ul className="space-y-2 pt-1">{rows.map(([k, l]) => <li key={k} className="flex items-center justify-between rounded-2xl bg-white p-3 shadow-card dark:bg-night-card"><span className="font-semibold">{l}</span><Toggle label={l} on={p.track[k]} onChange={(v) => setProfile({ track: { ...p.track, [k]: v } })} /></li>)}</ul></Sheet>);
+  return (<Sheet onClose={close} back={close} title="Track" subtitle="Choose which macros show on the dashboard. Calories, protein, fats and carbs always show."><ul className="space-y-2 pt-1">{rows.map(([k, l]) => <li key={k} className="flex items-center justify-between pebble p-3"><span className="font-semibold">{l}</span><Toggle label={l} on={p.track[k]} onChange={(v) => setProfile({ track: { ...p.track, [k]: v } })} /></li>)}</ul></Sheet>);
 }
 export function ResetTime({ close }: OP) {
   const { profile: p, setProfile } = useProfile(); const [h, setH] = useState(p.dayResetHour);

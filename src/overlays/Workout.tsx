@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Sheet, Btn, Chip, Label, IconBtn, Empty, cx } from '@/components/ui';
+import { Sheet, Btn, Chip, Label, IconBtn, Empty, WaveFill, cx } from '@/components/ui';
 import { Icon } from '@/components/Icons';
-import { useTraining, READY_MADE } from '@/store/training';
+import { useTraining, READY_MADE, tone } from '@/store/training';
 import { useUI, today as getToday } from '@/store/ui';
 import { addDays, mondayOf, monIdx, longDate, DOW, parseYmd, fmtClock, uid } from '@/lib/date';
 import { FREQ_GROUPS, freqGroup } from '@/data/muscles';
@@ -54,9 +54,21 @@ export function WorkoutScreen({ close }: OP) {
         <div className="flex items-center justify-between pt-1"><h3 className="text-lg font-bold">Your Routines</h3><Btn className="!min-h-[36px] !px-3 font-mono" onClick={() => open('newRoutine')}>+ NEW ROUTINE</Btn></div>
         <div className="flex gap-2 overflow-x-auto pb-1">{cats.map((c) => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}</div>
         {routines.length === 0 && <Empty icon="dumbbell" title="No routines" text="Tap + NEW ROUTINE to restore Push / Pull / Legs or build your own." />}
-        <ul className="space-y-2">{routines.filter((r) => cat === 'ALL' || r.category.toUpperCase() === cat).map((r) => (
-          <li key={r.id} className={cx(darkCard, 'flex items-center gap-3')}><button className="min-w-0 flex-1 text-left" onClick={() => open('routineEditor', { id: r.id })} aria-label={`Edit routine ${r.name}`}><p className="text-lg font-extrabold" style={{ color: r.color }}>{r.name}</p><p className="break-words text-sm text-white/65">{r.desc}</p><p className="mt-1 text-xs text-white/45">{r.main.length} exercises</p></button>
-            <IconBtn n="dots" label={`Edit ${r.name}`} onClick={() => open('routineEditor', { id: r.id })} className="text-white/70" /><button aria-label={`Start ${r.name}`} onClick={() => go(r.id)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white active:scale-90"><Icon n="right" size={24} stroke={2.6} /></button></li>))}</ul>
+        <ul className="space-y-3">{routines.filter((r) => cat === 'ALL' || r.category.toUpperCase() === cat).map((r, n) => { const c = tone(r.color); return (
+          <li key={r.id}>
+            <WaveFill pct={Math.min(0.36, 0.08 + r.main.length * 0.035)} color={c} shape={n % 2 ? 'a' : 'b'} label={`${r.name} routine`} className="!p-0">
+              <div className="flex items-center gap-2 py-4 pl-5 pr-3">
+                <button className="min-w-0 flex-1 text-left" onClick={() => open('routineEditor', { id: r.id })} aria-label={`Edit routine ${r.name}`}>
+                  <span className="inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider" style={{ borderColor: c, color: c }}>{r.category}</span>
+                  <p className="mt-1.5 break-words text-2xl font-extrabold leading-tight tracking-tight">{r.name}</p>
+                  {r.desc && <p className="break-words text-sm text-white/70">{r.desc}</p>}
+                  <p className="mt-1 text-xs font-semibold text-white/70">{r.main.length} exercise{r.main.length === 1 ? '' : 's'}</p>
+                </button>
+                <button onClick={() => open('routineEditor', { id: r.id })} aria-label={`Edit ${r.name}`} className="min-h-[44px] rounded-full px-3 text-xs font-bold text-white/80 hover:bg-white/10">Edit</button>
+                <button aria-label={`Start ${r.name}`} onClick={() => go(r.id)} className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-night shadow-lg shadow-black/30 active:scale-90" style={{ background: c }}><Icon n="right" size={26} stroke={2.8} /></button>
+              </div>
+            </WaveFill>
+          </li>); })}</ul>
       </div>)}
 
       {tab === 'progress' && (<div className="space-y-3">
@@ -88,6 +100,6 @@ export function NewRoutine({ close }: OP) {
 }
 export function Explore({ close }: OP) {
   const { addRoutine } = useTraining(); const { ex } = useTraining.getState();
-  return (<Sheet onClose={close} title="Explore routines" subtitle="Tap to add to Your Routines"><ul className="space-y-2 pt-1">{READY_MADE.map((r) => <li key={r.name}><button className="w-full rounded-2xl bg-white p-4 text-left shadow-card dark:bg-night-card" onClick={() => { addRoutine({ ...r, main: r.main.map((m) => ({ ...m, uid: uid() })) }); useUI.getState().say(`${r.name} added`); close(); }}><p className="text-lg font-extrabold" style={{ color: r.color }}>{r.name}</p><p className="text-sm text-ink-2 dark:text-white/60">{r.desc}</p><p className="mt-1 break-words text-xs text-ink-3">{r.main.map((m) => ex(m.exerciseId)?.name).join(' \u00b7 ')}</p></button></li>)}</ul></Sheet>);
+  return (<Sheet onClose={close} title="Explore routines" subtitle="Tap to add to Your Routines"><ul className="space-y-2 pt-1">{READY_MADE.map((r) => <li key={r.name}><button className="w-full rounded-2xl bg-white p-4 text-left shadow-card dark:bg-night-card" onClick={() => { addRoutine({ ...r, main: r.main.map((m) => ({ ...m, uid: uid() })) }); useUI.getState().say(`${r.name} added`); close(); }}><p className="text-lg font-extrabold" style={{ color: tone(r.color) }}>{r.name}</p><p className="text-sm text-ink-2 dark:text-white/60">{r.desc}</p><p className="mt-1 break-words text-xs text-ink-3">{r.main.map((m) => ex(m.exerciseId)?.name).join(' \u00b7 ')}</p></button></li>)}</ul></Sheet>);
 }
 void monIdx;
