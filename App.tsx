@@ -1,81 +1,26 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { useUI, type Tab } from '@/store/ui';
-import { useFasting } from '@/store/fasting';
-import { useProfile } from '@/store/profile';
-import { Icon, type IconName } from '@/components/Icons';
-import { Skeleton, Toast, cx } from '@/components/ui';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Overlays } from '@/components/Overlays';
-import { logicalToday } from '@/lib/date';
-import { useTraining } from '@/store/training';
-import Today from '@/screens/Today';
-
-// Code-split every non-default tab (Today ships in the entry chunk for fast first paint).
-const Progress = lazy(() => import('@/screens/Progress'));
-const Kitchen = lazy(() => import('@/screens/Kitchen'));
-const Me = lazy(() => import('@/screens/Me'));
-
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'today', label: 'Today', icon: 'home' }, { id: 'progress', label: 'Progress', icon: 'chart' },
-  { id: 'kitchen', label: 'Kitchen', icon: 'kitchen' }, { id: 'me', label: 'Me', icon: 'user' },
-];
-
-/** 1 Hz heartbeat: promotes scheduled fasts and rolls "today" over at the user's reset time. */
-function Ticker() {
-  useEffect(() => {
-    const t = setInterval(() => {
-      useFasting.getState().tick(Date.now());
-      const ui = useUI.getState(); const today = logicalToday(useProfile.getState().profile.dayResetHour);
-      const last = (Ticker as unknown as { last?: string }).last;
-      if (last && last !== today && ui.date === last) ui.setDate(today);
-      (Ticker as unknown as { last?: string }).last = today;
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-  return null;
-}
-
-export default function App() {
-  const { tab, setTab, open, toast, stack } = useUI();
-  const active = useTraining((s) => s.active);
-
-  // PWA shortcuts (?action=water | workout)
-  useEffect(() => {
-    const a = new URLSearchParams(location.search).get('action');
-    if (a === 'water') open('water'); if (a === 'workout') open('workout');
-  }, [open]);
-
-  const modalOpen = stack.length > 0;
-  return (
-    <div className="mx-auto flex h-full max-w-xl flex-col bg-canvas dark:bg-night">
-      <a href="#main" className="skip-link">Skip to content</a>
-      <Ticker />
-      <main id="main" aria-hidden={modalOpen} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-28">
-        <ErrorBoundary label={tab} key={tab} compact>
-          <Suspense fallback={<div className="space-y-3 p-4"><Skeleton className="h-16" /><Skeleton className="h-64" /><Skeleton className="h-28" /></div>}>
-            {tab === 'today' && <Today />}{tab === 'progress' && <Progress />}{tab === 'kitchen' && <Kitchen />}{tab === 'me' && <Me />}
-          </Suspense>
-        </ErrorBoundary>
-      </main>
-
-      {active && !modalOpen && (
-        <button onClick={() => open('activeWorkout')} className="fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-md items-center justify-between rounded-2xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
-          <span className="flex items-center gap-2"><Icon n="dumbbell" size={18} /> {active.name} in progress</span><span>Resume ›</span>
-        </button>
-      )}
-
-      <nav aria-label="Primary" aria-hidden={modalOpen} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl border-t border-black/5 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-night-card/95" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <ul className="relative grid grid-cols-5 items-end px-2 pb-1 pt-1">
-          {TABS.slice(0, 2).map((t) => <NavBtn key={t.id} t={t} on={tab === t.id} onClick={() => setTab(t.id)} />)}
-          <li className="flex justify-center"><button aria-label="Log something" onClick={() => open('logChooser')} className="-mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/40 transition active:scale-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"><Icon n="plus" size={28} stroke={2.4} /></button></li>
-          {TABS.slice(2).map((t) => <NavBtn key={t.id} t={t} on={tab === t.id} onClick={() => setTab(t.id)} />)}
-        </ul>
-      </nav>
-      <Overlays />
-      <Toast msg={toast} />
-    </div>
-  );
-}
-function NavBtn({ t, on, onClick }: { t: (typeof TABS)[number]; on: boolean; onClick: () => void }) {
-  return (<li><button onClick={onClick} aria-current={on ? 'page' : undefined} className={cx('flex min-h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold', on ? 'text-brand-700 dark:text-brand-400' : 'text-ink-3 dark:text-white/55')}><Icon n={t.icon} size={22} />{t.label}</button></li>);
-}
+import {Component,lazy,Suspense,useEffect,useState,type ReactNode} from 'react';import {AnimatePresence,motion} from 'framer-motion';import Auth from './Auth';import {api,pull,start,stop,wipe,flush,dirty} from './sync';import {useStore} from './store';import {sha} from './lib';
+// Each view is its own chunk (code splitting); the error boundary keeps one broken view from blanking the app.
+const V={Home:lazy(()=>import('./views/Home')),Transactions:lazy(()=>import('./views/Txs')),Reports:lazy(()=>import('./views/Reports')),Plan:lazy(()=>import('./views/Plan')),More:lazy(()=>import('./views/More'))};
+const LABEL:Record<string,string>={Transactions:'Activity'};
+class EB extends Component<{children:ReactNode},{e?:Error}>{state:{e?:Error}={};static getDerivedStateFromError(e:Error){return{e}}
+ componentDidCatch(e:Error){console.error('[perf/err]',e)}
+ render(){return this.state.e?<div role="alert" className="p-6"><p>Something went wrong.</p><button className="mt-3 rounded bg-emerald-500 px-3 py-2 text-black" onClick={()=>this.setState({e:undefined})}>Retry</button></div>:this.props.children}}
+// Convenience lock only: the hash lives in the same browser storage as the data.
+function Lock({pin,open}:{pin:string;open:()=>void}){const [v,setV]=useState('');const [bad,setBad]=useState(false);
+ return <form className="mx-auto max-w-xs space-y-3 p-8" onSubmit={async e=>{e.preventDefault();if(await sha(v)===pin)open();else setBad(true)}}><label className="block">PIN<input autoFocus type="password" inputMode="numeric" className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 p-2" value={v} onChange={e=>setV(e.target.value)}/></label>{bad&&<p role="alert" className="text-red-400">Wrong PIN</p>}<button className="rounded bg-emerald-500 px-4 py-2 text-black">Unlock</button></form>}
+function Shell({user,out}:{user:string;out:()=>void}){const [t,setT]=useState<keyof typeof V>('Home');const [n,setN]=useState(0);const C=V[t];const pin=useStore(s=>s.pin);const [ok,setOk]=useState(false);
+ useEffect(()=>{const f=()=>{setT('Transactions');setN(x=>x+1)};addEventListener('mm:add',f);return()=>removeEventListener('mm:add',f)},[]); // lets Home chips open the add form
+ if(pin&&!ok)return <Lock pin={pin} open={()=>setOk(true)}/>;
+ return <div className="mx-auto min-h-dvh max-w-xl pb-32"><header className="flex justify-between p-4 pb-0 text-xs text-zinc-500"><span>{user}</span><button onClick={out}>Log out</button></header>
+  <main id="main" className="p-4"><EB><Suspense fallback={<p role="status" className="animate-pulse text-zinc-500">Loading…</p>}>
+   <AnimatePresence mode="wait"><motion.div key={t+n} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.15}}><C/></motion.div></AnimatePresence></Suspense></EB></main>
+  <button aria-label="Add transaction" onClick={()=>{sessionStorage.setItem('mm-add','1');setT('Transactions');setN(x=>x+1)}} className="fixed right-4 flex h-14 w-14 items-center justify-center rounded-full text-3xl shadow-lg" style={{bottom:'calc(88px + env(safe-area-inset-bottom))',background:'var(--t-fab)',color:'var(--t-fabInk)'}}>+</button>
+  <nav aria-label="Primary" className="fixed inset-x-3 mx-auto flex max-w-xl gap-1 rounded-full p-1.5 shadow-lg" style={{bottom:'calc(12px + env(safe-area-inset-bottom))',background:'var(--t-card)'}}>
+   {(Object.keys(V) as (keyof typeof V)[]).map(k=><button key={k} aria-current={k===t?'page':undefined} onClick={()=>setT(k)} className="min-h-11 flex-1 rounded-full text-sm font-medium" style={k===t?{background:'var(--t-dark)',color:'var(--t-heroInk)'}:{color:'var(--t-text)'}}>{LABEL[k]??k}</button>)}</nav></div>}
+// Auth gate: ask the server who we are; offline with a cached login we fall back to local data and sync later.
+export default function App(){const [u,setU]=useState<string|null|undefined>(undefined);
+ const done=async(n:string)=>{await pull();start();localStorage.setItem('mm-user',n);setU(n)};
+ useEffect(()=>{api('/api/auth?a=me',undefined,'GET').then(j=>done(j.username)).catch((e:{status?:number})=>{const c=localStorage.getItem('mm-user');if(e.status===undefined&&c){start();setU(c)}else setU(null)})},[]);
+ if(u===undefined)return <p role="status" className="p-6 text-zinc-500">Loading…</p>;
+ if(u===null)return <Auth done={done}/>;
+ return <Shell user={u} out={async()=>{await flush();if(dirty()&&!confirm('Some changes have not synced yet. Log out and lose them?'))return;stop();try{await api('/api/auth?a=logout',{})}catch{}wipe();setU(null)}}/>}

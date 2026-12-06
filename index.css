@@ -1,14 +1,12 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-:root { color-scheme: light dark; --safe-b: env(safe-area-inset-bottom); }
-html, body, #root { height: 100%; }
-body { @apply bg-canvas font-sans text-ink antialiased dark:bg-night dark:text-white; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
-button, input, select, textarea { font: inherit; }
-input[type='number']::-webkit-inner-spin-button { display: none; }
-* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }
-.tabular { font-variant-numeric: tabular-nums; }
-.snap-x-p { scroll-snap-type: x mandatory; } .snap-x-p > * { scroll-snap-align: center; }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
-.skip-link { @apply absolute left-2 top-2 z-[100] -translate-y-20 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-ink focus:translate-y-0; }
+@import "tailwindcss";
+/* Colours come from the active theme (see themes.ts); the fallbacks are the default Bento theme. */
+body{background:var(--t-bg,#fff4e3);color:var(--t-text,#1c1b22);font-family:Inter,system-ui,sans-serif}
+:focus-visible{outline:2px solid var(--t-link,#c2410c);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Bento skin: gives screens that still use the original utility classes rounded cards, pill buttons and bolder headings. */
+.rounded{border-radius:.875rem}
+button.rounded{border-radius:9999px}
+.border.border-zinc-800{background:var(--t-card);border-color:transparent;border-radius:1.5rem}
+ul.divide-y{background:var(--t-card);border-radius:1.5rem;padding-inline:1rem}
+h2{font-weight:700}
+input[type=checkbox]{accent-color:var(--t-acc)}
