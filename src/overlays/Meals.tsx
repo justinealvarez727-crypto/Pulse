@@ -17,11 +17,12 @@ export function LogChooser({ p, close }: OP) {
   const open = useUI((s) => s.open); const date = (p.date as string) ?? useUI.getState().date;
   const tiles: [string, string, string, () => void][] = [
     ['Log a meal', 'Describe foods & grams', 'flame', () => open('logMeal', { date })], ['Enter macros', 'Type the numbers yourself', 'edit', () => open('enterMacros', { date })],
+    ['Calories only', 'Fast food? Just the total', 'flame', () => open('quickCalories', { date })],
     ['From pantry', 'Your saved foods', 'star', () => open('logMeal', { date, panel: 'pantry' })], ['From recipes', 'Saved in the Kitchen', 'kitchen', () => open('recipes', { date })], ['Add water', 'Log a drink', 'drop', () => open('water', { date })],
   ];
   return (
     <Sheet onClose={close} title="How are you logging?" subtitle={date !== getToday() ? `We'll save it under ${longDate(date)}` : undefined} footer={<Btn v="ghost" block onClick={close}>Cancel</Btn>}>
-      <ul className="grid grid-cols-2 gap-3 pt-1">{tiles.map(([t, s, ic, f], i) => (<li key={t} className={i === 4 ? 'col-span-2' : ''}><button onClick={f} className="flex h-full w-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card active:scale-[.97] dark:bg-night-card"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 text-brand-600"><Icon n={ic as 'flame'} /></span><span className="font-bold">{t}</span><span className="text-xs text-ink-2 dark:text-white/60">{s}</span></button></li>))}</ul>
+      <ul className="grid grid-cols-2 gap-3 pt-1">{tiles.map(([t, s, ic, f], i) => (<li key={t} className={i === 5 ? 'col-span-2' : ''}><button onClick={f} className="flex h-full w-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card active:scale-[.97] dark:bg-night-card"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 text-brand-600"><Icon n={ic as 'flame'} /></span><span className="font-bold">{t}</span><span className="text-xs text-ink-2 dark:text-white/60">{s}</span></button></li>))}</ul>
     </Sheet>
   );
 }
@@ -133,6 +134,30 @@ export function EnterMacros({ p, close }: OP) {
           <div className="mt-3 rounded-xl bg-kcal-soft p-3 text-kcal-ink dark:bg-kcal/20 dark:text-kcal"><p className="text-3xl font-extrabold tabular">{Math.round(f.kcal * k)} <span className="text-sm">kcal</span></p><p className="text-sm">P {(f.p * k).toFixed(1)}g · F {(f.f * k).toFixed(1)}g · C {(f.c * k).toFixed(1)}g · Fiber {(f.fiber * k).toFixed(1)}g</p></div></section>
         <label className="flex items-center justify-between pebble p-3"><span><b className="block">Save to pantry</b><span className="text-xs text-ink-2 dark:text-white/65">Reuse this serving in one tap next time</span></span><Toggle on={keep} onChange={setKeep} label="Save to pantry" /></label>
         <p className="text-center text-xs text-ink-3 dark:text-white/50">Full control. No AI — you decide every number. Nothing is saved until you tap “Log it”.</p></div>
+    </Sheet>
+  );
+}
+
+/** Total calories only — no macro breakdown (fast food, restaurant meals). Macros stay at 0 and are simply not counted. */
+export function QuickCalories({ p, close }: OP) {
+  const date = (p.date as string) ?? useUI.getState().date; const { addMeal, meals } = useNutrition();
+  const [slot, setSlot] = useState<MealSlot>(slotNow()); const [name, setName] = useState(''); const [kcal, setKcal] = useState(0);
+  const recent = useMemo(() => { const seen = new Set<string>(); return [...meals].reverse().filter((m) => m.desc.startsWith('Calories only') && !seen.has(m.name.toLowerCase()) && (seen.add(m.name.toLowerCase()), true)).slice(0, 6); }, [meals]);
+  const ok = kcal > 0;
+  const save = () => {
+    const nm = name.trim() || 'Quick calories';
+    addMeal({ ...ZERO, kcal: Math.round(kcal), name: nm, desc: `Calories only: ${nm}`, grams: 0, date, slot, time: date === getToday() ? hhmm() : '12:00' });
+    useUI.getState().say('Meal logged'); useUI.getState().closeAll();
+  };
+  return (
+    <Sheet onClose={close} title="Calories only" subtitle="Just the total, no macro breakdown" footer={<div className="flex gap-2 pb-1"><Btn v="ghost" className="flex-1" onClick={close}>Cancel</Btn><Btn className="flex-1" disabled={!ok} onClick={save}>Log it</Btn></div>}>
+      <div className="space-y-4 pt-1">
+        <div className="flex flex-wrap gap-2">{MEAL_SLOTS.map((s2) => <Chip key={s2} on={slot === s2} onClick={() => setSlot(s2)}>{s2}</Chip>)}</div>
+        <Input label="What did you eat? (optional)" placeholder="e.g. Jollibee Chickenjoy meal" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" data-autofocus />
+        <NumInput label="Total calories" unit="kcal" value={kcal || ''} onChange={setKcal} />
+        {recent.length > 0 && <div><Label className="mb-2">Logged before &mdash; tap to reuse</Label><ul className="flex flex-wrap gap-2">{recent.map((m) => <li key={m.id}><Chip on={false} onClick={() => { setName(m.name); setKcal(m.kcal); }}>{m.name} &middot; {r0(m.kcal)}</Chip></li>)}</ul></div>}
+        <p className="text-xs text-ink-2">Counts toward your daily calories only. Protein, fat and carbs are left out of today's macro totals.</p>
+      </div>
     </Sheet>
   );
 }
