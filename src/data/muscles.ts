@@ -35,3 +35,14 @@ export const EXERCISE_TYPES: { id: ExerciseType; label: string; fields: ('reps' 
   { id: 'treadmill', label: 'Treadmill', fields: ['incline', 'speed', 'time'], hint: 'Incline % + Speed + Time' },
 ];
 export const typeMeta = (t: ExerciseType) => EXERCISE_TYPES.find((x) => x.id === t)!;
+
+/** The 11 body regions shown on Workout Progress. */
+export const MUSCLES11 = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core', 'Quads', 'Hamstrings', 'Glutes', 'Calves'] as const;
+export type Muscle11 = (typeof MUSCLES11)[number];
+const M11: Record<string, Muscle11> = {
+  'Pectoralis Major': 'Chest', 'Serratus Anterior': 'Chest', 'Latissimus Dorsi': 'Back', Trapezius: 'Back', Rhomboids: 'Back', 'Erector Spinae': 'Back',
+  'Front Delts': 'Shoulders', 'Side Delts': 'Shoulders', 'Rear Delts': 'Shoulders', Biceps: 'Biceps', Brachialis: 'Biceps', Triceps: 'Triceps',
+  Brachioradialis: 'Forearms', 'Forearm Flexors': 'Forearms', 'Forearm Extensors': 'Forearms', Abs: 'Core', 'Transverse Abs': 'Core', Obliques: 'Core', 'Hip Flexors': 'Core',
+  Quadriceps: 'Quads', Hamstrings: 'Hamstrings', Glutes: 'Glutes', 'Glute Medius': 'Glutes', Adductors: 'Glutes', Abductors: 'Glutes', Calves: 'Calves', Soleus: 'Calves',
+};
+export const muscle11 = (m: string): Muscle11 | null => M11[m] ?? null;

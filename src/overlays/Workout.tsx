@@ -4,7 +4,8 @@ import { Icon } from '@/components/Icons';
 import { useTraining, READY_MADE, tone } from '@/store/training';
 import { useUI, today as getToday } from '@/store/ui';
 import { addDays, mondayOf, monIdx, longDate, DOW, parseYmd, fmtClock, uid } from '@/lib/date';
-import { FREQ_GROUPS, freqGroup } from '@/data/muscles';
+import { muscle11 } from '@/data/muscles';
+import { BodyMap } from '@/components/BodyMap';
 import { metricOf } from '@/lib/exfields';
 import type { Routine } from '@/types';
 import type { OP } from '@/components/Overlays';
@@ -13,20 +14,6 @@ const darkCard = 'rounded-3xl bg-night-card p-4';
 function streak(dates: Set<string>, t: string) { let s = 0; let d = dates.has(t) ? t : addDays(t, -1); while (dates.has(d)) { s++; d = addDays(d, -1); } return s; }
 
 /** Front-view body: each region is lit when that muscle bucket was trained this week. */
-function Body({ lit }: { lit: Set<string> }) {
-  const f = (g: string) => (lit.has(g) ? '#E67E50' : '#2a3430');
-  return (
-    <svg viewBox="0 0 120 240" className="mx-auto h-56" role="img" aria-label={`Muscles trained this week: ${[...lit].join(', ') || 'none'}`}>
-      <circle cx="60" cy="18" r="13" fill="#2a3430" />
-      <path d="M36 40q24-8 48 0l4 12q-8 6-8 6H40q0 0-8-6z" fill={f('Shoulders')} />
-      <path d="M42 56h36v24q-18 8-36 0z" fill={f('Chest')} />
-      <path d="M44 82h32v34q-16 6-32 0z" fill={f('Core')} />
-      <path d="M26 46l10 4 2 40-12 2z M94 46l-10 4-2 40 12 2z" fill={f('Arms')} />
-      <path d="M44 120h32l-3 60H47z" fill={f('Legs')} /><path d="M47 182h26l-2 46H49z" fill={f('Calves')} />
-    </svg>
-  );
-}
-
 export function WorkoutScreen({ close }: OP) {
   const { routines, history, start, active, ex, plan } = useTraining(); const open = useUI((s) => s.open); const t = getToday();
   const [tab, setTab] = useState<'dash' | 'progress' | 'history'>('dash'); const [cat, setCat] = useState('ALL');
@@ -36,10 +23,10 @@ export function WorkoutScreen({ close }: OP) {
   const go = (id?: string) => { if (active) { open('activeWorkout'); return; } start(id); open('activeWorkout'); };
 
   const prog = useMemo(() => {
-    const lit = new Set<string>(); const freq: Record<string, number> = {}; const per: Record<string, { sessions: number; volume: number; reps: number; sec: number; km: number }> = {};
-    thisWeek.forEach((w) => { const groups = new Set(Object.keys(w.muscles).map(freqGroup)); groups.forEach((g) => { lit.add(g); freq[g] = (freq[g] ?? 0) + 1; }); w.sessionsByExercise.forEach((s) => { const x = (per[s.exerciseId] ??= { sessions: 0, volume: 0, reps: 0, sec: 0, km: 0 }); x.sessions++; x.volume += s.volume; x.reps += s.reps; x.sec += s.sec; x.km += s.km; }); });
+    const sets: Record<string, number> = {}; const per: Record<string, { sessions: number; volume: number; reps: number; sec: number; km: number }> = {};
+    thisWeek.forEach((w) => { Object.entries(w.muscles).forEach(([m, n]) => { const g = muscle11(m); if (g) sets[g] = (sets[g] ?? 0) + n; }); w.sessionsByExercise.forEach((s) => { const x = (per[s.exerciseId] ??= { sessions: 0, volume: 0, reps: 0, sec: 0, km: 0 }); x.sessions++; x.volume += s.volume; x.reps += s.reps; x.sec += s.sec; x.km += s.km; }); });
     const top = Object.entries(per).sort((a, b) => b[1].sessions - a[1].sessions || b[1].volume - a[1].volume)[0];
-    return { lit, freq, top, vol: thisWeek.reduce((a, w) => a + w.volume, 0), records: thisWeek.reduce((a, w) => a + w.records, 0) };
+    return { sets, top, vol: thisWeek.reduce((a, w) => a + w.volume, 0), records: thisWeek.reduce((a, w) => a + w.records, 0) };
   }, [thisWeek]);
 
   return (
@@ -73,9 +60,8 @@ export function WorkoutScreen({ close }: OP) {
 
       {tab === 'progress' && (<div className="space-y-3">
         <div><h3 className="text-lg font-bold">Workout Progress</h3><p className="text-sm text-white/60">This week &middot; {thisWeek.length} session{thisWeek.length === 1 ? '' : 's'}</p></div>
-        <section className={darkCard}><Body lit={prog.lit} /></section>
+        <section className={darkCard}><BodyMap sets={prog.sets} /></section>
         <section className={darkCard}><Label className="!text-white/50">Most trained this week</Label>{prog.top ? (() => { const e = ex(prog.top[0]); return <><p className="text-xl font-extrabold">{e?.name ?? 'Exercise'}</p><p className="text-sm text-white/65">{e?.primary} &middot; {prog.top[1].sessions} session{prog.top[1].sessions > 1 ? 's' : ''} &middot; {metricOf(e, prog.top[1]).label}</p></>; })() : <p className="py-2 text-white/60">Finish a workout to see this.</p>}</section>
-        <section className={darkCard}><Label className="mb-2 !text-white/50">Weekly frequency</Label><ul className="space-y-2">{FREQ_GROUPS.map((g) => { const n = prog.freq[g] ?? 0; return <li key={g} className="flex items-center gap-3 text-sm"><span className="w-20">{g}</span><span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.min(1, n / 4) * 100}%` }} /></span><b className="w-8 text-right tabular">{n}&times;</b></li>; })}</ul></section>
         <div className="grid grid-cols-2 gap-3"><section className={darkCard}><Label className="!text-white/50">Volume</Label><p className="text-2xl font-extrabold tabular">{Math.round(prog.vol).toLocaleString()} kg</p></section><section className={darkCard}><Label className="!text-white/50">Records</Label><p className="text-2xl font-extrabold tabular">{prog.records}</p>{!prog.records && <p className="text-xs text-white/50">Log a workout with weight to set personal records.</p>}</section></div>
         <section className={darkCard}><Label className="mb-2 !text-white/50">Sessions per day</Label><ol className="grid grid-cols-7 gap-1.5 text-center">{week.map((d, i) => <li key={d}><span className="text-[11px] text-white/60">{DOW[(i + 1) % 7].slice(0, 3)}</span><b className="mt-1 block rounded-lg bg-white/10 py-1.5 tabular">{thisWeek.filter((w) => w.date === d).length}</b></li>)}</ol></section>
       </div>)}
